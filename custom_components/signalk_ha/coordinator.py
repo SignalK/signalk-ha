@@ -120,6 +120,7 @@ class SignalKDiscoveryCoordinator(DataUpdateCoordinator[DiscoveryResult]):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=entry,
             name=f"Signal K Discovery {entry.entry_id}",
             update_interval=timedelta(hours=int(interval_hours)),
         )
@@ -263,7 +264,7 @@ class SignalKCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         discovery: SignalKDiscoveryCoordinator,
         auth: SignalKAuthManager,
     ) -> None:
-        super().__init__(hass, _LOGGER, name=f"Signal K {entry.entry_id}")
+        super().__init__(hass, _LOGGER, config_entry=entry, name=f"Signal K {entry.entry_id}")
         self._entry = entry
         self._session = session
         self._discovery = discovery
