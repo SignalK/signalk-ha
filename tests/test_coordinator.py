@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from aiohttp import ClientError, WSMsgType, WSServerHandshakeError
+from homeassistant.core import callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
@@ -275,7 +276,7 @@ def test_handle_message_fires_notification_event(hass) -> None:
     events: list = []
     hass.bus.async_listen(
         notification_event_type(entry.data[CONF_VESSEL_NAME]),
-        lambda event: events.append(event),
+        callback(lambda event: events.append(event)),
     )
 
     payload = json.dumps(
@@ -324,7 +325,7 @@ def test_handle_message_notifications_disabled_no_event(hass) -> None:
     events: list = []
     hass.bus.async_listen(
         notification_event_type(entry.data[CONF_VESSEL_NAME]),
-        lambda event: events.append(event),
+        callback(lambda event: events.append(event)),
     )
 
     payload = json.dumps(
@@ -357,7 +358,7 @@ def test_fire_notification_skips_invalid_path(hass) -> None:
     events: list = []
     hass.bus.async_listen(
         notification_event_type(entry.data[CONF_VESSEL_NAME]),
-        lambda event: events.append(event),
+        callback(lambda event: events.append(event)),
     )
 
     coordinator._fire_notification(
@@ -374,7 +375,7 @@ def test_fire_notification_dedupes_without_timestamp(hass) -> None:
     events: list = []
     hass.bus.async_listen(
         notification_event_type(entry.data[CONF_VESSEL_NAME]),
-        lambda event: events.append(event),
+        callback(lambda event: events.append(event)),
     )
 
     value = {"state": "alert"}
@@ -398,7 +399,7 @@ def test_fire_notification_dedupes_with_timestamp(hass) -> None:
     events: list = []
     hass.bus.async_listen(
         notification_event_type(entry.data[CONF_VESSEL_NAME]),
-        lambda event: events.append(event),
+        callback(lambda event: events.append(event)),
     )
 
     notification = {
@@ -421,7 +422,7 @@ async def test_fire_notification_defaults_message(hass) -> None:
     events: list = []
     hass.bus.async_listen(
         notification_event_type(entry.data[CONF_VESSEL_NAME]),
-        lambda event: events.append(event),
+        callback(lambda event: events.append(event)),
     )
 
     notification = {
@@ -443,7 +444,7 @@ async def test_fire_notification_defaults_message_to_path(hass) -> None:
     events: list = []
     hass.bus.async_listen(
         notification_event_type(entry.data[CONF_VESSEL_NAME]),
-        lambda event: events.append(event),
+        callback(lambda event: events.append(event)),
     )
 
     notification = {
@@ -465,7 +466,7 @@ async def test_fire_notification_non_dict_value(hass) -> None:
     events: list = []
     hass.bus.async_listen(
         notification_event_type(entry.data[CONF_VESSEL_NAME]),
-        lambda event: events.append(event),
+        callback(lambda event: events.append(event)),
     )
 
     notification = {
