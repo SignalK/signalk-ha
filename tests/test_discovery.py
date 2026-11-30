@@ -328,9 +328,8 @@ def test_discovery_apply_entry_policies_defaults_and_overrides() -> None:
 def test_discovery_apply_entry_policies_reaches_position() -> None:
     """A policy for navigation.position has to land on the geo_location spec.
 
-    Position is not a sensor, so `apply_entry_policies` used to skip it and a
-    per-path override for it was silently dropped — the entity kept the module
-    defaults for period, minimum interval and tolerance (#22).
+    Position is a geo_location entity, not a sensor, but a per-path override
+    for its period, minimum interval and tolerance must still apply.
     """
     data = {
         "navigation": {
