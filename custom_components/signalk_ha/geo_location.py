@@ -271,8 +271,7 @@ def _position_policy(
 
     Position is created from the discovery spec like a sensor, so a per-path
     policy for navigation.position lands on that spec (see
-    ``apply_entry_policies``). The entity used module constants for all three,
-    which is why setting a policy for navigation.position had no effect.
+    ``apply_entry_policies``). Without a spec, the module defaults apply.
     """
     period_ms = DEFAULT_PERIOD_MS
     min_update_seconds = DEFAULT_MIN_UPDATE_SECONDS
