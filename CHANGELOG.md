@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Breaking Changes
+
+- Angle sensors report plain `°`. The `° T`, `° M` and `° C` suffixes are gone; the entity name (HDT, HDM, COG Magnetic, Heading Compass) still says which reference an angle uses. Dashboards and automations that compare the unit string need updating.
+- Long-term statistics of HDT, HDM, COG, COG Magnetic, AWA, TWA and TWA Ground recorded by earlier releases are cleared once on upgrade. They were arithmetic means, which are wrong for a value that wraps at 360°, and Home Assistant refuses to continue them under the new state class.
+
+### Bug Fixes
+
+- Record headings, courses and wind angles with `MEASUREMENT_ANGLE`, so long-term statistics use a circular mean. A boat steering 355-005° averaged to about 180°, and a run dead downwind (AWA ±180°) averaged to head to wind. Wind direction (GWD) now produces long-term statistics as well.
+
 ## 2.3.0
 
 ### Features

@@ -13,6 +13,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import DEGREE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
@@ -41,6 +42,7 @@ from .entity_utils import build_object_id, entity_id_prefix_for_entry, path_from
 from .mapping import Conversion, is_temperature_path, lookup_mapping, state_class_for_unit
 from .policy import default_policy_from_entry, path_policies_from_entry, resolve_effective_policy
 from .schema import lookup_schema
+from .statistics_migration import async_clear_arithmetic_angle_statistics
 
 PARALLEL_UPDATES = 1
 
@@ -66,6 +68,8 @@ async def async_setup_entry(
         return
     coordinator: SignalKCoordinator = runtime.coordinator
     discovery: SignalKDiscoveryCoordinator = runtime.discovery
+
+    await async_clear_arithmetic_angle_statistics(hass, entry)
 
     entities: list[SensorEntity] = []
     specs = _sensor_specs(discovery)
@@ -287,8 +291,10 @@ def _conversion_from_registry_unit(unit_norm: str) -> Conversion | None:
     no schema to say the source was Kelvin it is just as likely to be coulombs, the unit
     Signal K uses for charge counters, and subtracting 273.15 from a charge count would
     be silently wrong. `_conversion_for_path` still takes it where the schema says `K`.
+    Nor is `° C`: earlier releases wrote it for compass headings, never for temperatures,
+    so it falls through to the angle rule below.
     """
-    if unit_norm in {"°c", "° c", "degc"}:
+    if unit_norm in {"°c", "degc"}:
         return Conversion.K_TO_C
     if unit_norm == "hpa":
         return Conversion.PA_TO_HPA
@@ -302,6 +308,10 @@ def _conversion_from_registry_unit(unit_norm: str) -> Conversion | None:
 def _fallback_unit_for_schema(
     schema: Any | None, registry_unit: str | None, conversion: Conversion | None
 ) -> str | None:
+    if conversion == Conversion.RAD_TO_DEG:
+        # Registries from earlier releases hold "° T", "° M" or "° C"; discovery now
+        # reports plain degrees, and a restore must not bring the old suffix back.
+        return DEGREE
     schema_units = schema.units if schema and isinstance(schema.units, str) else None
     if not schema_units:
         return registry_unit

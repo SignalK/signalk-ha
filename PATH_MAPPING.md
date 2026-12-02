@@ -17,18 +17,37 @@ This document captures current Signal K -> Home Assistant naming and unit mappin
 | `environment.wind.angleApparent` | `AWA` | `°` | `rad_to_deg` |
 | `environment.wind.angleTrueGround` | `TWA Ground` | `°` | `rad_to_deg` |
 | `environment.wind.angleTrueWater` | `TWA` | `°` | `rad_to_deg` |
-| `environment.wind.directionMagnetic` | `GWD Magnetic` | `° M` | `rad_to_deg` |
-| `environment.wind.directionTrue` | `GWD` | `° T` | `rad_to_deg` |
+| `environment.wind.directionMagnetic` | `GWD Magnetic` | `°` | `rad_to_deg` |
+| `environment.wind.directionTrue` | `GWD` | `°` | `rad_to_deg` |
 | `environment.wind.speedApparent` | `AWS` | `kn` | `ms_to_knots` |
 | `environment.wind.speedOverGround` | `GWS` | `kn` | `ms_to_knots` |
 | `environment.wind.speedTrue` | `TWS` | `kn` | `ms_to_knots` |
-| `navigation.courseOverGroundMagnetic` | `COG Magnetic` | `° M` | `rad_to_deg` |
-| `navigation.courseOverGroundTrue` | `COG` | `° T` | `rad_to_deg` |
-| `navigation.headingMagnetic` | `HDM` | `° M` | `rad_to_deg` |
-| `navigation.headingTrue` | `HDT` | `° T` | `rad_to_deg` |
+| `navigation.courseOverGroundMagnetic` | `COG Magnetic` | `°` | `rad_to_deg` |
+| `navigation.courseOverGroundTrue` | `COG` | `°` | `rad_to_deg` |
+| `navigation.headingMagnetic` | `HDM` | `°` | `rad_to_deg` |
+| `navigation.headingTrue` | `HDT` | `°` | `rad_to_deg` |
 | `navigation.speedOverGround` | `SOG` | `kn` | `ms_to_knots` |
 | `navigation.speedThroughWater` | `STW` | `kn` | `ms_to_knots` |
 | `tanks.freshWater.0.currentLevel` | `` | `%` | `ratio_to_percent` |
+
+## Circular Angles
+
+Headings, courses and wind angles wrap at 0/360°, so an arithmetic mean of 359° and 1°
+is 180°, the opposite direction. HDT, HDM, COG, COG Magnetic, AWA, TWA, TWA Ground, GWD
+and GWD Magnetic therefore use `MEASUREMENT_ANGLE`, which has Home Assistant record a
+circular mean in long-term statistics.
+
+Home Assistant only accepts a unit of exactly `°` for that state class, so angles carry
+no true/magnetic/compass suffix. The entity name says which reference an angle uses.
+Circular means are normalised to 0-360°, so a port-side AWA of -35° shows as 325° in
+long-term statistics while the live state stays -35°.
+
+Statistics recorded by earlier releases used an arithmetic mean under units such as
+`° T`. Home Assistant will not continue them, so the integration clears those
+statistics for the nine sensors above on setup; new ones start immediately.
+
+Angles that never wrap (rudder angle, heel, leeway, magnetic variation) are not
+mapped and keep no state class.
 
 ## State Class for Unmapped Paths
 
@@ -116,14 +135,14 @@ Generated at: 2026-03-19 11:17:01Z
 | `environment.wind.angleApparent` | `AWA` | `°` |
 | `environment.wind.angleTrueGround` | `TWA Ground` | `°` |
 | `environment.wind.angleTrueWater` | `TWA` | `°` |
-| `environment.wind.directionTrue` | `GWD` | `° T` |
+| `environment.wind.directionTrue` | `GWD` | `°` |
 | `environment.wind.speedApparent` | `AWS` | `kn` |
 | `environment.wind.speedOverGround` | `GWS` | `kn` |
 | `environment.wind.speedTrue` | `TWS` | `kn` |
-| `navigation.course.calcValues.bearingMagnetic` | `Course Calc Values Bearing Magnetic` | `° M` |
-| `navigation.course.calcValues.bearingTrackMagnetic` | `Course Calc Values Bearing Track Magnetic` | `° M` |
-| `navigation.course.calcValues.bearingTrackTrue` | `Course Calc Values Bearing Track True` | `° T` |
-| `navigation.course.calcValues.bearingTrue` | `Course Calc Values Bearing True` | `° T` |
+| `navigation.course.calcValues.bearingMagnetic` | `Course Calc Values Bearing Magnetic` | `°` |
+| `navigation.course.calcValues.bearingTrackMagnetic` | `Course Calc Values Bearing Track Magnetic` | `°` |
+| `navigation.course.calcValues.bearingTrackTrue` | `Course Calc Values Bearing Track True` | `°` |
+| `navigation.course.calcValues.bearingTrue` | `Course Calc Values Bearing True` | `°` |
 | `navigation.course.calcValues.calcMethod` | `Course Calc Values Calc Method` | `` |
 | `navigation.course.calcValues.crossTrackError` | `Course Calc Values Cross Track Error` | `m` |
 | `navigation.course.calcValues.distance` | `Course Calc Values Distance` | `m` |
@@ -136,15 +155,15 @@ Generated at: 2026-03-19 11:17:01Z
 | `navigation.course.calcValues.timeToGo` | `Course Calc Values Time To Go` | `s` |
 | `navigation.course.calcValues.velocityMadeGood` | `Course Calc Values Velocity Made Good` | `m/s` |
 | `navigation.courseGreatCircle.activeRoute.startTime` | `Course Great Circle Active Route Start Time` | `` |
-| `navigation.courseGreatCircle.bearingTrackTrue` | `Course Great Circle Bearing Track True` | `° T` |
+| `navigation.courseGreatCircle.bearingTrackTrue` | `Course Great Circle Bearing Track True` | `°` |
 | `navigation.courseGreatCircle.crossTrackError` | `Course Great Circle Cross Track Error` | `m` |
 | `navigation.courseGreatCircle.nextPoint.arrivalCircle` | `Course Great Circle Next Point Arrival Circle` | `` |
-| `navigation.courseGreatCircle.nextPoint.bearingTrue` | `Course Great Circle Next Point Bearing True` | `° T` |
+| `navigation.courseGreatCircle.nextPoint.bearingTrue` | `Course Great Circle Next Point Bearing True` | `°` |
 | `navigation.courseGreatCircle.nextPoint.distance` | `Course Great Circle Next Point Distance` | `m` |
 | `navigation.courseGreatCircle.nextPoint.timeToGo` | `Course Great Circle Next Point Time To Go` | `s` |
 | `navigation.courseGreatCircle.nextPoint.velocityMadeGood` | `Course Great Circle Next Point Velocity Made Good` | `m/s` |
-| `navigation.courseOverGroundMagnetic` | `COG Magnetic` | `° M` |
-| `navigation.courseOverGroundTrue` | `COG` | `° T` |
+| `navigation.courseOverGroundMagnetic` | `COG Magnetic` | `°` |
+| `navigation.courseOverGroundTrue` | `COG` | `°` |
 | `navigation.courseRhumbline.activeRoute.startTime` | `Course Rhumbline Active Route Start Time` | `` |
 | `navigation.courseRhumbline.nextPoint.arrivalCircle` | `Course Rhumbline Next Point Arrival Circle` | `` |
 | `navigation.currentRoute.name` | `Current Route Name` | `` |
@@ -156,8 +175,8 @@ Generated at: 2026-03-19 11:17:01Z
 | `navigation.gnss.methodQuality` | `Gnss Method Quality` | `` |
 | `navigation.gnss.satellites` | `Gnss Satellites` | `` |
 | `navigation.gnss.type` | `Gnss Type` | `` |
-| `navigation.headingMagnetic` | `HDM` | `° M` |
-| `navigation.headingTrue` | `HDT` | `° T` |
+| `navigation.headingMagnetic` | `HDM` | `°` |
+| `navigation.headingTrue` | `HDT` | `°` |
 | `navigation.leewayAngle` | `Leeway Angle` | `°` |
 | `navigation.log` | `Log` | `m` |
 | `navigation.magneticVariation` | `Magnetic Variation` | `°` |
@@ -188,6 +207,6 @@ Generated at: 2026-03-19 11:17:01Z
 | `sensors.ais.fromCenter` | `Ais From Center` | `` |
 | `sensors.gps.fromBow` | `Gps From Bow` | `` |
 | `steering.autopilot.state` | `Autopilot State` | `` |
-| `steering.autopilot.target.headingMagnetic` | `Autopilot Target Heading Magnetic` | `° M` |
+| `steering.autopilot.target.headingMagnetic` | `Autopilot Target Heading Magnetic` | `°` |
 | `steering.autopilot.target.windAngleApparent` | `Autopilot Target Wind Angle Apparent` | `°` |
 | `steering.rudderAngle` | `Rudder Angle` | `°` |

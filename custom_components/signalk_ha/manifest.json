@@ -1,7 +1,7 @@
 {
   "domain": "signalk_ha",
   "name": "Signal K",
-  "after_dependencies": ["frontend"],
+  "after_dependencies": ["frontend", "recorder"],
   "codeowners": ["@msallin"],
   "config_flow": true,
   "dependencies": ["http", "websocket_api"],

@@ -3,6 +3,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from homeassistant.components.sensor import SensorStateClass
+
 from custom_components.signalk_ha.const import (
     DEFAULT_PERIOD_MS,
     DEFAULT_POSITION_TOLERANCE_M,
@@ -178,8 +180,8 @@ def test_discovery_uses_marine_abbreviations_for_known_paths() -> None:
     assert names["navigation.courseOverGroundTrue"] == "COG"
     assert names["environment.wind.speedApparent"] == "AWS"
     assert names["environment.wind.directionTrue"] == "GWD"
-    assert units["navigation.courseOverGroundTrue"] == "° T"
-    assert units["environment.wind.directionTrue"] == "° T"
+    assert units["navigation.courseOverGroundTrue"] == "°"
+    assert units["environment.wind.directionTrue"] == "°"
     assert precisions["navigation.speedOverGround"] == 1
     assert precisions["navigation.courseOverGroundTrue"] == 0
     assert precisions["environment.wind.directionTrue"] == 0
@@ -205,7 +207,7 @@ def test_discovery_sets_default_precision_for_speed_and_angle() -> None:
     assert precisions["navigation.speedThroughWater"] == 1
     assert precisions["navigation.rateOfTurn"] == 0
     assert precisions["environment.current.setMagnetic"] == 0
-    assert units["environment.current.setMagnetic"] == "° M"
+    assert units["environment.current.setMagnetic"] == "°"
 
 
 def test_discovery_destination_common_name_is_plain_text_sensor() -> None:
@@ -382,20 +384,7 @@ def test_discovery_apply_entry_policies_keeps_position_defaults_without_override
     assert position.tolerance == DEFAULT_POSITION_TOLERANCE_M
 
 
-def test_discovery_uses_compass_unit_from_schema_description() -> None:
-    data = {
-        "navigation": {
-            "headingCompass": {"value": 1.0, "meta": {"units": "rad"}},
-        }
-    }
-
-    result = discover_entities(data, scopes=("navigation",))
-    entity = next(spec for spec in result.entities if spec.path == "navigation.headingCompass")
-
-    assert entity.unit == "° C"
-
-
-def test_discovery_wind_direction_has_no_state_class() -> None:
+def test_discovery_wind_direction_records_a_circular_mean() -> None:
     data = {
         "environment": {
             "wind": {
@@ -408,8 +397,8 @@ def test_discovery_wind_direction_has_no_state_class() -> None:
     result = discover_entities(data, scopes=("environment",))
     state_classes = {entity.path: entity.state_class for entity in result.entities}
 
-    assert state_classes["environment.wind.directionTrue"] is None
-    assert state_classes["environment.wind.directionMagnetic"] is None
+    assert state_classes["environment.wind.directionTrue"] == SensorStateClass.MEASUREMENT_ANGLE
+    assert state_classes["environment.wind.directionMagnetic"] == SensorStateClass.MEASUREMENT_ANGLE
 
 
 def test_discovery_uses_context_rich_fallback_names() -> None:

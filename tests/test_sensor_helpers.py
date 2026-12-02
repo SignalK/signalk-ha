@@ -368,6 +368,8 @@ def test_conversion_recovered_from_every_converted_unit() -> None:
         ("%", Conversion.RATIO_TO_PERCENT),
         ("percent", Conversion.RATIO_TO_PERCENT),
         ("° t", Conversion.RAD_TO_DEG),
+        # compass heading suffix from earlier releases, not Celsius
+        ("° c", Conversion.RAD_TO_DEG),
         ("degm", Conversion.RAD_TO_DEG),
         ("v", None),
         ("pa", None),

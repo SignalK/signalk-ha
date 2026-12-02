@@ -2,7 +2,6 @@ import pytest
 
 from custom_components.signalk_ha.mapping import (
     Conversion,
-    angle_unit_for_path,
     apply_conversion,
     expected_units,
     lookup_mapping,
@@ -27,12 +26,7 @@ def test_lookup_mapping_expected_units() -> None:
     assert lookup_mapping("navigation.unknown.path") is None
 
 
-def test_angle_units_and_display_names() -> None:
-    assert angle_unit_for_path("navigation.headingTrue") == "° T"
-    assert angle_unit_for_path("navigation.headingMagnetic") == "° M"
-    assert angle_unit_for_path("navigation.headingCompass") == "° C"
-    assert angle_unit_for_path("environment.wind.angleApparent") == "°"
-
+def test_display_names() -> None:
     sog = lookup_mapping("navigation.speedOverGround")
     assert sog is not None
     assert sog.display_name == "SOG"
@@ -40,8 +34,6 @@ def test_angle_units_and_display_names() -> None:
     gwd = lookup_mapping("environment.wind.directionTrue")
     assert gwd is not None
     assert gwd.display_name == "GWD"
-    assert gwd.unit == "° T"
-    assert gwd.state_class is None
 
 
 def test_navigation_log_mapping() -> None:

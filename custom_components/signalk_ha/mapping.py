@@ -9,6 +9,7 @@ from typing import Any, Iterable
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import (
+    DEGREE,
     PERCENTAGE,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
@@ -26,6 +27,17 @@ _NMI = "nmi"
 
 DEVICE_CLASS_ANGLE = getattr(SensorDeviceClass, "ANGLE", None)
 DEVICE_CLASS_DEPTH = getattr(SensorDeviceClass, "DEPTH", None)
+
+
+# Headings, courses and wind angles wrap at 0/360 (or ±180), so an arithmetic mean points
+# the wrong way: 359° and 1° average to 180°. MEASUREMENT_ANGLE has Home Assistant compute
+# a circular mean for long-term statistics instead. It only accepts a unit of exactly "°"
+# and raises on anything else, which is why angles carry no true/magnetic suffix; the
+# entity name (HDT, HDM, COG Magnetic) says which reference it is.
+#
+# Angles that never wrap (rudder angle, heel, leeway, magnetic variation) must not use
+# this: their arithmetic mean is correct, and a circular one would report -5° as 355°.
+_CIRCULAR = SensorStateClass.MEASUREMENT_ANGLE
 
 
 class Conversion(str, Enum):
@@ -61,7 +73,8 @@ class PathMapping:
 # (`m`, `s`, `m/s`, `m3`, `ratio`, `%`) are left out, because changing the unit of a
 # sensor that already has statistics costs every user a units_changed repair. `J` and
 # `C` are out because they carry running totals, which need TOTAL_INCREASING rather than
-# MEASUREMENT, and `rad` because the arithmetic mean of a bearing points the wrong way.
+# MEASUREMENT, and `rad` because it covers both bearings, which need a circular mean, and
+# angles that never wrap such as rudder angle; the unit alone cannot tell them apart.
 #
 # When adding a unit here:
 # 1. Make sure the integration reports it directly, or converts to it in
@@ -141,43 +154,6 @@ def state_class_for_unit(path: str, unit: Any) -> SensorStateClass | None:
     return SensorStateClass.MEASUREMENT
 
 
-def angle_unit_for_path(path: str, description: str | None = None) -> str:
-    path_lower = path.lower()
-    description_lower = description.lower() if isinstance(description, str) else ""
-
-    if "compass" in path_lower or "compass" in description_lower:
-        return "° C"
-
-    if (
-        "headingtrue" in path_lower
-        or "bearingtrue" in path_lower
-        or "bearingtracktrue" in path_lower
-        or "courseovergroundtrue" in path_lower
-        or "settrue" in path_lower
-        or " true north" in description_lower
-        or "relative to north" in description_lower
-    ):
-        return "° T"
-
-    if (
-        "headingmagnetic" in path_lower
-        or "bearingmagnetic" in path_lower
-        or "bearingtrackmagnetic" in path_lower
-        or "courseovergroundmagnetic" in path_lower
-        or "setmagnetic" in path_lower
-        or "magnetic north" in description_lower
-    ):
-        return "° M"
-
-    if "directiontrue" in path_lower:
-        return "° T"
-
-    if "directionmagnetic" in path_lower:
-        return "° M"
-
-    return "°"
-
-
 _EXACT_MAPPING: dict[str, PathMapping] = {
     "navigation.speedOverGround": PathMapping(
         display_name="SOG",
@@ -199,40 +175,36 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     ),
     "navigation.courseOverGroundTrue": PathMapping(
         display_name="COG",
-        unit=angle_unit_for_path("navigation.courseOverGroundTrue"),
+        unit=DEGREE,
         device_class=DEVICE_CLASS_ANGLE,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
         tolerance=0.1,
     ),
     "navigation.courseOverGroundMagnetic": PathMapping(
         display_name="COG Magnetic",
-        unit=angle_unit_for_path("navigation.courseOverGroundMagnetic"),
+        unit=DEGREE,
         device_class=DEVICE_CLASS_ANGLE,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
         tolerance=0.1,
     ),
     "navigation.headingTrue": PathMapping(
         display_name="HDT",
-        unit=angle_unit_for_path("navigation.headingTrue"),
+        unit=DEGREE,
         device_class=DEVICE_CLASS_ANGLE,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
         tolerance=0.1,
     ),
     "navigation.headingMagnetic": PathMapping(
         display_name="HDM",
-        unit=angle_unit_for_path(
-            "navigation.headingMagnetic",
-            "Current magnetic heading of the vessel, equals headingCompass"
-            " adjusted for magneticDeviation",
-        ),
+        unit=DEGREE,
         device_class=DEVICE_CLASS_ANGLE,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
         tolerance=0.1,
@@ -293,45 +265,45 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     ),
     "environment.wind.angleApparent": PathMapping(
         display_name="AWA",
-        unit=angle_unit_for_path("environment.wind.angleApparent"),
+        unit=DEGREE,
         device_class=DEVICE_CLASS_ANGLE,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
         tolerance=0.1,
     ),
     "environment.wind.angleTrueWater": PathMapping(
         display_name="TWA",
-        unit=angle_unit_for_path("environment.wind.angleTrueWater"),
+        unit=DEGREE,
         device_class=DEVICE_CLASS_ANGLE,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
         tolerance=0.1,
     ),
     "environment.wind.angleTrueGround": PathMapping(
         display_name="TWA Ground",
-        unit=angle_unit_for_path("environment.wind.angleTrueGround"),
+        unit=DEGREE,
         device_class=DEVICE_CLASS_ANGLE,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
         tolerance=0.1,
     ),
     "environment.wind.directionTrue": PathMapping(
         display_name="GWD",
-        unit=angle_unit_for_path("environment.wind.directionTrue"),
+        unit=DEGREE,
         device_class=DEVICE_CLASS_ANGLE,
-        state_class=None,
+        state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
         tolerance=0.1,
     ),
     "environment.wind.directionMagnetic": PathMapping(
         display_name="GWD Magnetic",
-        unit=angle_unit_for_path("environment.wind.directionMagnetic"),
+        unit=DEGREE,
         device_class=DEVICE_CLASS_ANGLE,
-        state_class=None,
+        state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
         tolerance=0.1,

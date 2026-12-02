@@ -7,12 +7,11 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Iterable
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
-from homeassistant.const import PERCENTAGE, UnitOfPressure, UnitOfTemperature
+from homeassistant.const import DEGREE, PERCENTAGE, UnitOfPressure, UnitOfTemperature
 
 from .const import DEFAULT_PERIOD_MS, DEFAULT_POSITION_TOLERANCE_M, SK_PATH_POSITION
 from .mapping import (
     Conversion,
-    angle_unit_for_path,
     apply_conversion,
     is_temperature_path,
     lookup_mapping,
@@ -414,9 +413,7 @@ def _unit_from_meta(path: str, meta_units: Any, conversion: Conversion | None) -
     if conversion == Conversion.RATIO_TO_PERCENT:
         return PERCENTAGE
     if conversion == Conversion.RAD_TO_DEG:
-        schema_info = lookup_schema(path)
-        schema_description = schema_info.description if schema_info else None
-        return angle_unit_for_path(path, schema_description)
+        return DEGREE
     return str(meta_units) if isinstance(meta_units, str) and meta_units else None
 
 
