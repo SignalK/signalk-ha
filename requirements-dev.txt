@@ -1,6 +1,8 @@
-pytest
-pytest-asyncio
-pytest-homeassistant-custom-component
-pytest-cov
-black
-ruff
+# pytest-homeassistant-custom-component pins Home Assistant, pytest, pytest-asyncio
+# and pytest-cov to the versions it was released against, so pinning it pins the whole
+# test stack. Left floating, a fresh install picks up whatever pytest-asyncio is newest,
+# and its fixture scoping has broken the conftest loop policy before. 0.13.316 is the
+# newest release that supports Python 3.13, which CI runs.
+pytest-homeassistant-custom-component==0.13.316
+black==26.10.1
+ruff==0.17.6
