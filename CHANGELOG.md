@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.3.0
 
 ### Features
 
@@ -10,6 +10,7 @@
 ### Bug Fixes
 
 - Path policies now apply to `navigation.position`. The position entity kept module defaults for its subscription period, minimum update interval and tolerance, so a policy set for that path was accepted and then ignored.
+- Pass the config entry to the data update coordinators explicitly. Home Assistant deprecated the implicit lookup and raises outside a setup context.
 
 ## 2.2.0
 
