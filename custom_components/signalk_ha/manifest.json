@@ -1,8 +1,10 @@
 {
   "domain": "signalk_ha",
   "name": "Signal K",
+  "after_dependencies": ["frontend"],
   "codeowners": ["@msallin"],
   "config_flow": true,
+  "dependencies": ["http", "websocket_api"],
   "documentation": "https://github.com/msallin/signalk-ha",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/msallin/signalk-ha/issues",

@@ -195,6 +195,42 @@ Diagnostic sensors summarize connection health and message flow (disabled by def
 | Messages per Hour | Average messages per hour since the first message. | Off |
 | Notifications per Hour | Average notifications per hour since the first notification. | Off |
 
+## Track card
+
+The integration ships a Lovelace card that draws the vessel's voyage on the Home Assistant map. It needs a Signal K History API provider such as the signalk-parquet plugin; the Home Assistant recorder only keeps about 10 days. The card loads automatically, so no dashboard resource needs to be added.
+
+```yaml
+type: custom:signalk-track-card
+entity: geo_location.ona_position
+```
+
+The card reads history through Home Assistant (`signalk_ha/history/values` and `signalk_ha/anchor` websocket commands) using the integration's connection and access token. The browser never contacts Signal K directly, so the card works remotely and with Signal K security enabled.
+
+The whole voyage is loaded once; every `refresh_minutes` the card fetches only the newest positions. The track is extended to the live position of `entity`, so it ends at the boat marker. Stays without a name show their coordinates. The control bar zooms to the whole voyage or the boat, toggles seamarks, and opens the log of legs; selecting a leg highlights and zooms to it.
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `entity` | Position entity shown as live marker; also selects the Signal K server. | none |
+| `entry_id` | Config entry to read from when no `entity` is given and several servers are set up. | only entry |
+| `from` | Start of the voyage (ISO 8601). | all recorded history |
+| `resolution` | Seconds per history sample. signalk-parquet records position about every 15 minutes, so finer values add little. | `900` |
+| `refresh_minutes` | How often newer positions are fetched. | `15` |
+| `min_move_m` | Drop points closer than this to the previous drawn point. | `100` |
+| `max_speed_kn` | Drop single positions implying a faster speed (GPS jumps). | `30` |
+| `stop_hours`, `stop_radius_m` | A stay is at least `stop_hours` within `stop_radius_m`. | `3`, `250` |
+| `year_colors` | Track colour per year, e.g. `{2024: '#e53935'}`. | palette |
+| `seamarks` | Show the OpenSeaMap seamark overlay. | `true` |
+| `anchor` | Draw the anchor alarm circle from `navigation.anchor`. | `true` |
+| `anchor_refresh_seconds` | Anchor alarm poll interval while an alarm is armed. Without one the card checks every 5 minutes. | `30` |
+| `geocode` | Name stays via OpenStreetMap Nominatim. Sends stay coordinates to nominatim.openstreetmap.org; names are cached in the browser. | `false` |
+| `stop_names` | Fixed stay names keyed by `lat,lon` rounded to 3 decimals, e.g. `{"54.330,10.172": "Kiel"}`. | `{}` |
+| `fit` | Initial view: `trip` (whole voyage) or `position`. | `trip` |
+| `title` | Track name shown in map tooltips. | `Voyage` |
+
+If no history provider is installed, the card shows a notice instead of the track. History responses are capped at 32 MB; a larger request is refused with a notice to narrow `from` or raise `resolution`.
+
+Any signed-in Home Assistant user can read history through these commands, like other read-only data, so dashboards work for non-admin crew. This includes every path the history provider records, not only paths with enabled entities.
+
 ## Troubleshooting
 
 - Verify the REST URL is reachable in a browser or `curl`.

@@ -365,6 +365,17 @@ async def test_async_setup_registers_services(hass) -> None:
     assert hass.services.has_service(DOMAIN, "clear_path_policy")
 
 
+async def test_async_setup_survives_track_card_failure(hass, caplog) -> None:
+    # The card is optional; sensors and services must still come up.
+    with patch(
+        "custom_components.signalk_ha.async_register_frontend",
+        AsyncMock(side_effect=RuntimeError("route already registered")),
+    ):
+        assert await async_setup(hass, {}) is True
+    assert hass.services.has_service(DOMAIN, "set_path_policy")
+    assert "Could not register the Signal K track card" in caplog.text
+
+
 async def test_set_path_policy_service_updates_options_and_reloads(hass) -> None:
     entry = _make_entry()
     entry.add_to_hass(hass)

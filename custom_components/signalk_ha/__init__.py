@@ -44,6 +44,7 @@ from .const import (
 )
 from .coordinator import SignalKCoordinator, SignalKDiscoveryCoordinator
 from .entity_utils import path_from_unique_id
+from .frontend import async_register_frontend
 from .identity import build_instance_id
 from .policy import (
     default_policy_from_entry,
@@ -53,6 +54,7 @@ from .policy import (
 )
 from .rest import normalize_base_url, normalize_ws_url
 from .runtime import SignalKRuntimeData
+from .websocket import async_register_websocket_commands
 
 PLATFORMS: list[str] = ["sensor", "geo_location", "event"]
 _LOGGER = logging.getLogger(__name__)
@@ -76,9 +78,15 @@ _CLEAR_PATH_POLICY_SCHEMA = vol.Schema(
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    # Services resolve their target entry dynamically, so register them once at the
-    # integration level instead of per config entry.
+    # Services, websocket commands and the track card resolve their target entry
+    # dynamically, so register them once at the integration level.
     _async_register_services(hass)
+    async_register_websocket_commands(hass)
+    try:
+        await async_register_frontend(hass)
+    except Exception:  # noqa: BLE001
+        # The card is optional; a failure serving it must not take the sensors down.
+        _LOGGER.exception("Could not register the Signal K track card")
     return True
 
 

@@ -43,6 +43,9 @@ Integration `signalk_ha` is in active use with a production-oriented structure:
   - `event.py` (notification event entities)
   - `notifications.py` (normalize notification path selection)
   - `diagnostics.py`
+  - `history.py` (Signal K v2 History API + anchor REST helpers)
+  - `websocket.py` (HA websocket commands proxying history/anchor to the frontend)
+  - `frontend.py` + `www/signalk-track-card.js` (bundled track card, served as extra module)
 
 Core technical choices so far:
 - Signal K server discovery via `GET {server_url}/signalk` (use `endpoints.v1`).

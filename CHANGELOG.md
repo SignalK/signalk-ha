@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Features
+
+- Add a bundled `custom:signalk-track-card` that draws the voyage from the Signal K History API (e.g. signalk-parquet) on the map, with per-year colours, stay detection, a leg log, OpenSeaMap seamarks and the anchor alarm circle. The card is served by the integration, so no Lovelace resource is needed. It loads the whole recorded history once and then fetches only new positions, and extends the track to the live boat position.
+- Add `signalk_ha/history/values` and `signalk_ha/anchor` websocket commands that proxy Signal K through the integration's connection and access token.
+
 ### Bug Fixes
 
 - Path policies now apply to `navigation.position`. The position entity kept module defaults for its subscription period, minimum update interval and tolerance, so a policy set for that path was accepted and then ignored.
