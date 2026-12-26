@@ -1,7 +1,7 @@
 # Signal K (signalk_ha)
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg?color=%2318BCF2)](https://github.com/hacs/integration)
-![GitHub Release](https://img.shields.io/github/v/release/msallin/signalk-ha?include_prereleases&sort=semver&color=%2318BCF2&link=https%3A%2F%2Fgithub.com%2Fmsallin%2Fsignalk-ha%2Freleases)
+![GitHub Release](https://img.shields.io/github/v/release/SignalK/signalk-ha?include_prereleases&sort=semver&color=%2318BCF2&link=https%3A%2F%2Fgithub.com%2FSignalK%2Fsignalk-ha%2Freleases)
 
 [Signal K](https://signalk.org) is an open marine data platform and standard. This integration connects it to Home Assistant, turning vessel data into native entities and automation‑ready notification events. It discovers data via REST, then updates entities via the Signal K WebSocket delta stream. Multiple instances are supported: each config entry represents one Signal K server and one vessel device.
 
@@ -11,7 +11,7 @@
 
 To add the Signal K integration to your Home Assistant instance, use this My button:  
   
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=msallin&repository=signalk-ha&category=integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=SignalK&repository=signalk-ha&category=integration)
 
 Ensure you have [HACS installed](https://www.hacs.xyz/docs/use/configuration/basic/) in your Home Assistant instance before clicking the button.
 
@@ -19,7 +19,7 @@ Ensure you have [HACS installed](https://www.hacs.xyz/docs/use/configuration/bas
 
 If you prefer to install manually:
 
-1. Download the latest release ZIP from `https://github.com/msallin/signalk-ha/releases`.
+1. Download the latest release ZIP from `https://github.com/SignalK/signalk-ha/releases`.
 2. Extract the ZIP and copy `custom_components/signalk_ha` into your Home Assistant `config/custom_components` directory.
 3. Restart Home Assistant.
 
