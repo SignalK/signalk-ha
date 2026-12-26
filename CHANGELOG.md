@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.1
+
+### Bug Fixes
+
+- Point the documentation, issue tracker and HACS install links to `SignalK/signalk-ha`, where the repository now lives.
+- Remove the oversized brand logo that hassfest warned about. Home Assistant shows the identical icon instead.
+
 ## 3.0.0
 
 ### Breaking Changes
