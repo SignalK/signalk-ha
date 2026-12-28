@@ -58,7 +58,7 @@ from .rest import normalize_base_url, normalize_ws_url
 from .runtime import SignalKRuntimeData
 from .websocket import async_register_websocket_commands
 
-PLATFORMS: list[str] = ["sensor", "geo_location", "event"]
+PLATFORMS: list[str] = ["sensor", "geo_location", "device_tracker", "event"]
 _LOGGER = logging.getLogger(__name__)
 
 _SET_PATH_POLICY_SCHEMA = vol.Schema(

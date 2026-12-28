@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 
 def _context_matches(expected: str | None, incoming: str | None) -> bool:
@@ -27,23 +27,22 @@ def _context_matches(expected: str | None, incoming: str | None) -> bool:
     return False
 
 
-def extract_values(
+def _iter_values(
     delta_obj: dict[str, Any], expected_contexts: Iterable[str] | None
-) -> dict[str, Any]:
+) -> Iterator[tuple[str, dict[str, Any], dict[str, Any]]]:
     if not isinstance(delta_obj, dict):
-        return {}
+        return
 
     # Drop deltas from other vessels to keep the cache strictly per entry.
     if expected_contexts and "context" in delta_obj:
         incoming = delta_obj.get("context")
         if not any(_context_matches(expected, incoming) for expected in expected_contexts):
-            return {}
+            return
 
     updates = delta_obj.get("updates")
     if not isinstance(updates, list):
-        return {}
+        return
 
-    changed: dict[str, Any] = {}
     for update in updates:
         if not isinstance(update, dict):
             continue
@@ -54,13 +53,32 @@ def extract_values(
             if not isinstance(value, dict):
                 continue
             path = value.get("path")
-            if not isinstance(path, str):
-                continue
-            if "value" not in value:
-                continue
-            changed[path] = value.get("value")
+            if isinstance(path, str) and "value" in value:
+                yield path, value, update
 
-    return changed
+
+def extract_values(
+    delta_obj: dict[str, Any], expected_contexts: Iterable[str] | None
+) -> dict[str, Any]:
+    return {path: value["value"] for path, value, _ in _iter_values(delta_obj, expected_contexts)}
+
+
+def extract_timestamps(
+    delta_obj: dict[str, Any], expected_contexts: Iterable[str] | None
+) -> dict[str, str]:
+    """Return the source timestamp of each path's last value in the delta."""
+    timestamps: dict[str, str] = {}
+    for path, value, update in _iter_values(delta_obj, expected_contexts):
+        if path.startswith("notifications."):
+            continue
+        timestamp = value.get("timestamp")
+        if not isinstance(timestamp, str):
+            timestamp = update.get("timestamp")
+        if isinstance(timestamp, str):
+            timestamps[path] = timestamp
+        else:
+            timestamps.pop(path, None)
+    return timestamps
 
 
 def extract_sources(

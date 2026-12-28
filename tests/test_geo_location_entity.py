@@ -28,15 +28,15 @@ from custom_components.signalk_ha.coordinator import ConnectionState, SignalKCoo
 from custom_components.signalk_ha.discovery import DiscoveredEntity, DiscoveryResult
 from custom_components.signalk_ha.geo_location import (
     SignalKPositionGeolocation,
-    _coord_distance,
-    _is_stale,
-    _path_available,
     _position_description,
     _position_spec_known,
     _registry_has_geolocation,
     _should_create_geolocation,
     _SignalKDiscoveryListener,
 )
+from custom_components.signalk_ha.position import coordinate_distance as _coord_distance
+from custom_components.signalk_ha.position import position_is_stale as _is_stale
+from custom_components.signalk_ha.position import position_path_available as _path_available
 from custom_components.signalk_ha.runtime import SignalKRuntimeData
 
 

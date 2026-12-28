@@ -4,6 +4,7 @@ from custom_components.signalk_ha.parser import (
     _context_matches,
     extract_notifications,
     extract_sources,
+    extract_timestamps,
     extract_values,
     parse_delta_text,
 )
@@ -11,6 +12,37 @@ from custom_components.signalk_ha.parser import (
 
 def test_parse_invalid_json_returns_empty() -> None:
     assert parse_delta_text("not json", None) == {}
+
+
+def test_extract_timestamps_matches_final_values_and_ignores_notifications() -> None:
+    update_at = "2026-01-01T00:00:00Z"
+    value_at = "2026-01-01T00:00:01Z"
+    delta = {
+        "context": "vessels.self",
+        "updates": [
+            {
+                "timestamp": update_at,
+                "values": [
+                    {"path": "navigation.position", "value": {}, "timestamp": value_at},
+                    {"path": "navigation.headingTrue", "value": 0},
+                    {"path": "navigation.courseOverGroundTrue", "value": 1},
+                    {"path": "notifications.test", "value": {}, "timestamp": value_at},
+                ],
+            },
+            {
+                "values": [
+                    {"path": "navigation.courseOverGroundTrue", "value": None},
+                    {"path": "navigation.position", "timestamp": update_at},
+                ],
+            },
+        ],
+    }
+
+    assert extract_timestamps(delta, ["vessels.self"]) == {
+        "navigation.position": value_at,
+        "navigation.headingTrue": update_at,
+    }
+    assert extract_timestamps(delta, ["vessels.other"]) == {}
 
 
 def test_parse_non_delta_returns_empty() -> None:

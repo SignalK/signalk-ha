@@ -30,7 +30,7 @@ If you prefer to install manually:
 2. Enter parameters (see Setup parameters below).
 3. Enable notifications and configure notification paths used for Event entities.
 4. If the Signal K server requires authentication, Home Assistant creates an access request. Approve it in the Signal K admin UI (Security > Access Requests); Home Assistant continues automatically after approval.
-5. The integration fetches vessel data and creates entities (all disabled by default).
+5. The integration fetches vessel data and creates entities. The own-vessel GPS tracker is enabled by default when position is discovered; other entities start disabled.
 6. Enable the entities you want in the entity registry and wait for updates.
 
 ### Setup parameters
@@ -58,7 +58,7 @@ If you prefer to install manually:
 
 ## How it works
 
-Signal K is broad and high‑rate, so the integration intentionally separates discovery from live updates. It discovers the full data model, creates entities (disabled by default), and then subscribes only to the enabled entity paths. This limits data churn in Home Assistant and keeps CPU usage low.
+Signal K is broad and high‑rate, so the integration intentionally separates discovery from live updates. It discovers the full data model, creates entities, and then subscribes only to the enabled entity paths. This limits data churn in Home Assistant and keeps CPU usage low.
 
 ### Discovery
 
@@ -68,10 +68,17 @@ Discovery is idempotent: re-runs can add new entities or refresh metadata withou
 
 ### Entity creation
 
-Entities are created from discovered paths and start disabled by default so you can choose what you actually want to update in Home Assistant.
+Except for the own-vessel GPS tracker, entities start disabled so you can choose what you want to update in Home Assistant.
 For each path, the integration first consults the Signal K schema metadata, then merges in vessel‑specific metadata from `/vessels/self`. The entity attribute `spec_known` indicates whether the path exists in the Signal K specification.
 Units and icons are suggested when metadata is available, and names are made human‑readable; if duplicates exist, names are disambiguated using their path context (e.g., “Navigation Speed Over Ground” vs “Wind Speed Over Ground”).
-`navigation.position` is exposed as a Geo Location entity.
+
+### Vessel position (device tracker)
+
+When `navigation.position` is discovered, the integration creates one GPS `device_tracker` for the vessel. Use it on the Home Assistant map or in zone automations. The existing `geo_location` entity remains available for the Signal K track card and keeps its original update cadence.
+
+`last_fix_at` is the UTC timestamp carried by the Signal K position delta, not the time Home Assistant received or wrote it. It is omitted if the delta has no usable timestamp. A resent old fix does not count as a new GPS fix. Use `last_fix_at` rather than Home Assistant's `last_updated` to check GPS freshness.
+
+New fixes are written even when the vessel is stationary, with a five-second minimum interval by default. To change it, use the `min_update_seconds` override for `navigation.position`. Movement tolerance does not apply to the tracker, and GPS accuracy uses Home Assistant's default.
 
 ### Subscriptions
 
@@ -86,7 +93,7 @@ The churn‑reduction pipeline has multiple layers that work together:
 
 - Server-side throttling: subscriptions send `minPeriod` (max rate) and `period` (keepalive) so the Signal K server reduces bursts before HA sees them.
 - Coordinator coalescing: updates are buffered for a short window so many deltas collapse into a single HA state update.
-- Entity throttling: each entity enforces a minimum update interval plus a per‑path tolerance so tiny value changes do not trigger writes.
+- Entity throttling: most entities enforce a minimum update interval plus a per‑path tolerance so tiny value changes do not trigger writes. The GPS tracker uses the interval but writes on a new fix regardless of movement.
 - Staleness: if updates stop, entities are marked unavailable after `stale_seconds`.
 
 The `last_seen` attribute is live only: it is available to dashboards, templates and automations, but it is left out of the recorder because it changes with every update and would grow the database.

@@ -29,6 +29,7 @@ from custom_components.signalk_ha.const import (
     CONF_VESSEL_NAME,
     CONF_WS_URL,
     DOMAIN,
+    SK_PATH_POSITION,
     notification_event_type,
 )
 from custom_components.signalk_ha.coordinator import (
@@ -267,6 +268,42 @@ def test_handle_message_invalid_json(hass) -> None:
     coordinator = SignalKCoordinator(hass, entry, Mock(), Mock(), SignalKAuthManager(None))
     coordinator._handle_message("invalid", coordinator.config)
     assert coordinator.counters["parse_errors"] == 1
+
+
+@pytest.mark.parametrize(
+    "timestamp", [None, "invalid", "2026-02-30T00:00:00Z", "2026-01-01T00:00:00"]
+)
+def test_position_fix_time_is_independent_of_receipt(hass, monkeypatch, timestamp) -> None:
+    entry = _make_entry()
+    coordinator = SignalKCoordinator(hass, entry, Mock(), Mock(), SignalKAuthManager(None))
+    monkeypatch.setattr(coordinator, "_schedule_flush", Mock())
+    received_at = dt_util.utcnow()
+    clock = Mock(return_value=received_at)
+    monkeypatch.setattr(dt_util, "utcnow", clock)
+    update = {
+        "timestamp": "2026-01-01T02:00:00+02:00",
+        "values": [{"path": SK_PATH_POSITION, "value": {"latitude": 1.0, "longitude": 2.0}}],
+    }
+    fix_at = dt_util.parse_datetime("2026-01-01T00:00:00Z")
+
+    coordinator._handle_message(json.dumps({"updates": [update]}), coordinator.config)
+    assert coordinator.last_fix_by_path[SK_PATH_POSITION] == fix_at
+    assert coordinator.last_fix_by_path[SK_PATH_POSITION].isoformat() == "2026-01-01T00:00:00+00:00"
+    assert coordinator.last_update_by_path[SK_PATH_POSITION] == received_at
+
+    clock.return_value += timedelta(seconds=5)
+    coordinator._handle_message(json.dumps({"updates": [update]}), coordinator.config)
+    assert coordinator.last_fix_by_path[SK_PATH_POSITION] == fix_at
+    assert coordinator.last_update_by_path[SK_PATH_POSITION] == clock.return_value
+
+    clock.return_value += timedelta(seconds=5)
+    if timestamp is None:
+        update.pop("timestamp")
+    else:
+        update["timestamp"] = timestamp
+    coordinator._handle_message(json.dumps({"updates": [update]}), coordinator.config)
+    assert SK_PATH_POSITION not in coordinator.last_fix_by_path
+    assert coordinator.last_update_by_path[SK_PATH_POSITION] == clock.return_value
 
 
 def test_handle_message_fires_notification_event(hass) -> None:
