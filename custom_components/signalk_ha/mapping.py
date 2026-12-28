@@ -392,9 +392,47 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     ),
 }
 
+# Paths whose instance id is free text, so they cannot be listed in _EXACT_MAPPING. Both
+# levels are defined by the schema as "1 = 100%". Keeping them here rather than in the
+# suffix conversions means discovery and the registry restore share one rule, and
+# entities created as `ratio` by earlier releases pick it up at startup.
+_PATTERN_MAPPING: tuple[tuple[re.Pattern[str], PathMapping], ...] = (
+    (
+        re.compile(r"electrical\.batteries\.[^.]+\.capacity\.stateOfCharge"),
+        PathMapping(
+            display_name=None,
+            unit=PERCENTAGE,
+            device_class=SensorDeviceClass.BATTERY,
+            state_class=SensorStateClass.MEASUREMENT,
+            conversion=Conversion.RATIO_TO_PERCENT,
+            expected_units=("ratio",),
+            tolerance=0.5,
+        ),
+    ),
+    (
+        # No BATTERY device class: Home Assistant reads that as the charge level.
+        re.compile(r"electrical\.batteries\.[^.]+\.capacity\.stateOfHealth"),
+        PathMapping(
+            display_name=None,
+            unit=PERCENTAGE,
+            device_class=None,
+            state_class=SensorStateClass.MEASUREMENT,
+            conversion=Conversion.RATIO_TO_PERCENT,
+            expected_units=("ratio",),
+            tolerance=0.5,
+        ),
+    ),
+)
+
 
 def lookup_mapping(path: str) -> PathMapping | None:
-    return _EXACT_MAPPING.get(path)
+    mapping = _EXACT_MAPPING.get(path)
+    if mapping is not None:
+        return mapping
+    for pattern, pattern_mapping in _PATTERN_MAPPING:
+        if pattern.fullmatch(path):
+            return pattern_mapping
+    return None
 
 
 def expected_units(mapping: PathMapping | None) -> Iterable[str]:

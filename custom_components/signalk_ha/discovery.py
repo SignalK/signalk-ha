@@ -490,6 +490,9 @@ def _suggested_display_precision(
         return 1
     if "speed" in leaf:
         return 1
+    # 0.57 * 100 is 56.99999999999999 in floating point.
+    if leaf in {"stateofcharge", "stateofhealth"}:
+        return 1
 
     if conversion == Conversion.RAD_TO_DEG:
         return 0
