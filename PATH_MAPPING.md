@@ -41,6 +41,15 @@ is what the integration reports; Home Assistant converts it for sensors with a c
 device class, following the unit system for new entities and the entity settings afterwards.
 `environment.depth.transducerToKeel` is a fixed offset and has no state class.
 
+## Pattern Path Mapping
+
+`*` stands for one path segment, the instance id.
+
+| path | device class | unit | conversion |
+|---|---|---|---|
+| `electrical.batteries.*.capacity.stateOfCharge` | `battery` | `%` | `ratio_to_percent` |
+| `electrical.batteries.*.capacity.stateOfHealth` | `` | `%` | `ratio_to_percent` |
+
 ## Circular Angles
 
 Headings, courses and wind angles wrap at 0/360°, so an arithmetic mean of 359° and 1°
