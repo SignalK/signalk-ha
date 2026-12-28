@@ -48,7 +48,7 @@ from .const import (
 )
 from .discovery import DiscoveryResult, MetadataConflict, apply_entry_policies, discover_entities
 from .identity import resolve_vessel_identity
-from .parser import extract_notifications, extract_sources, extract_values
+from .parser import extract_notifications, extract_sources, extract_timestamps, extract_values
 from .rest import (
     async_fetch_discovery,
     async_fetch_vessel_self,
@@ -280,7 +280,8 @@ class SignalKCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._state = ConnectionState.DISCONNECTED
         self._last_error: str | None = None
         self._last_message = None
-        self._last_update_by_path: dict[str, Any] = {}
+        self._last_update_by_path: dict[str, datetime] = {}
+        self._last_fix_by_path: dict[str, datetime] = {}
         self._last_source_by_path: dict[str, str] = {}
         self._stats = SignalKStats()
         self._data_cache: dict[str, Any] = {}
@@ -343,8 +344,16 @@ class SignalKCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         }
 
     @property
-    def last_update_by_path(self) -> dict[str, Any]:
+    def last_update_by_path(self) -> dict[str, datetime]:
         return dict(self._last_update_by_path)
+
+    @property
+    def last_fix_by_path(self) -> dict[str, datetime]:
+        return dict(self._last_fix_by_path)
+
+    def latest_value(self, path: str) -> Any:
+        """Return the value matching the timestamps, even before the next flush."""
+        return self._data_cache.get(path)
 
     @property
     def last_source_by_path(self) -> dict[str, str]:
@@ -629,9 +638,25 @@ class SignalKCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._schedule_flush()
             return
 
+        timestamps = extract_timestamps(obj, contexts)
         now = dt_util.utcnow()
         for path in changed:
             self._last_update_by_path[path] = now
+            timestamp = timestamps.get(path)
+            if timestamp is not None:
+                try:
+                    fix_at = dt_util.parse_datetime(timestamp)
+                    if fix_at is not None and fix_at.tzinfo is not None:
+                        self._last_fix_by_path[path] = dt_util.as_utc(fix_at)
+                        continue
+                except (ValueError, OverflowError):
+                    pass
+                self._log_rate_limited(
+                    logging.DEBUG,
+                    "Ignoring invalid Signal K value timestamp; expected a timezone-aware time.",
+                    key="invalid_value_timestamp",
+                )
+            self._last_fix_by_path.pop(path, None)
 
         self._data_cache.update(changed)
         self._schedule_flush()
