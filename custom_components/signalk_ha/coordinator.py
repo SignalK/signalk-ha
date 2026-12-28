@@ -50,7 +50,7 @@ from .const import (
 from .discovery import DiscoveryResult, MetadataConflict, apply_entry_policies, discover_entities
 from .identity import resolve_vessel_identity
 from .parser import extract_notifications, extract_sources, extract_timestamps, extract_values
-from .position import PositionFix, select_tracker_fix
+from .position import MAX_CLOCK_SKEW, PositionFix, PositionFixTracker, is_future_dated
 from .rest import (
     async_fetch_discovery,
     async_fetch_vessel_self,
@@ -284,7 +284,7 @@ class SignalKCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_message = None
         self._last_update_by_path: dict[str, datetime] = {}
         self._last_fix_by_path: dict[str, datetime] = {}
-        self._tracker_fix: PositionFix | None = None
+        self._position_fixes = PositionFixTracker()
         self._last_source_by_path: dict[str, str] = {}
         self._stats = SignalKStats()
         self._data_cache: dict[str, Any] = {}
@@ -356,7 +356,7 @@ class SignalKCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def tracker_fix(self) -> PositionFix | None:
-        return self._tracker_fix
+        return self._position_fixes.fix
 
     @property
     def last_source_by_path(self) -> dict[str, str]:
@@ -662,16 +662,24 @@ class SignalKCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._last_fix_by_path.pop(path, None)
 
         if SK_PATH_POSITION in changed:
-            # A replay can overwrite a newer fix before the next coalesced HA update.
-            # Keep the raw last-value cache unchanged for geo_location.
-            self._tracker_fix = select_tracker_fix(
-                self._tracker_fix,
-                changed[SK_PATH_POSITION],
-                self._last_fix_by_path.get(SK_PATH_POSITION),
-                now,
-            )
+            self._update_tracker_fix(changed[SK_PATH_POSITION], now)
         self._data_cache.update(changed)
         self._schedule_flush()
+
+    def _update_tracker_fix(self, raw: Any, received_at: datetime) -> None:
+        # A replay can overwrite a newer fix before the next coalesced HA update, so
+        # track it here. The raw last-value cache stays unchanged for geo_location.
+        fix_at = self._last_fix_by_path.get(SK_PATH_POSITION)
+        if fix_at is not None and is_future_dated(fix_at, received_at):
+            self._log_rate_limited(
+                logging.WARNING,
+                "Ignoring the Signal K position timestamp because it is more than "
+                f"{MAX_CLOCK_SKEW.total_seconds():.0f} seconds ahead of Home Assistant; "
+                "check the clocks on both systems.",
+                key="future_position_timestamp",
+            )
+            fix_at = None
+        self._position_fixes.update(raw, fix_at, received_at)
 
     def _schedule_flush(self, immediate: bool = False) -> None:
         if immediate:

@@ -21,7 +21,9 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only imports
     from .coordinator import SignalKCoordinator, SignalKDiscoveryCoordinator
     from .discovery import DiscoveredEntity
 
-_MAX_CLOCK_SKEW = timedelta(seconds=5)
+# Clocks aboard drift without internet time, so allow a generous difference. A bad
+# GPS clock within this limit can hold back later fixes for at most this long.
+MAX_CLOCK_SKEW = timedelta(seconds=60)
 
 
 @dataclass(frozen=True)
@@ -29,30 +31,46 @@ class PositionFix:
     latitude: float
     longitude: float
     fix_at: datetime | None
-    received_at: datetime
 
 
-def select_tracker_fix(
-    previous: PositionFix | None, raw: object, fix_at: datetime | None, received_at: datetime
-) -> PositionFix | None:
-    """Keep the newest tracker position together with its own source timestamp."""
+def is_future_dated(timestamp: datetime, now: datetime) -> bool:
+    return timestamp - now > MAX_CLOCK_SKEW
+
+
+class PositionFixTracker:
+    """Hold the current position and reject replays of older ones.
+
+    The newest source timestamp is kept apart from the current fix, so an empty
+    position or one without a timestamp does not disable replay protection.
+    """
+
+    def __init__(self) -> None:
+        self.fix: PositionFix | None = None
+        self._newest_fix_at: datetime | None = None
+
+    def update(self, raw: object, fix_at: datetime | None, received_at: datetime) -> None:
+        coordinates = _coordinates(raw)
+        if coordinates is None:
+            self.fix = None
+            return
+        if self._newest_fix_at is not None and is_future_dated(self._newest_fix_at, received_at):
+            # The clock was set back. Waiting for it to catch up would freeze the tracker.
+            self._newest_fix_at = None
+        if fix_at is not None:
+            if self._newest_fix_at is not None and fix_at <= self._newest_fix_at:
+                return
+            self._newest_fix_at = fix_at
+        self.fix = PositionFix(*coordinates, fix_at)
+
+
+def _coordinates(raw: object) -> tuple[float, float] | None:
     if not isinstance(raw, dict):
         return None
     latitude = raw.get("latitude")
     longitude = raw.get("longitude")
     if not _valid_coordinate(latitude, 90) or not _valid_coordinate(longitude, 180):
         return None
-    # A bad GPS clock must not suppress valid fixes after the clock is corrected.
-    if fix_at is not None and fix_at - received_at > _MAX_CLOCK_SKEW:
-        fix_at = None
-    if (
-        previous is not None
-        and previous.fix_at is not None
-        and fix_at is not None
-        and fix_at <= previous.fix_at
-    ):
-        return previous
-    return PositionFix(float(latitude), float(longitude), fix_at, received_at)
+    return float(latitude), float(longitude)
 
 
 def _valid_coordinate(value: object, limit: int) -> bool:
@@ -93,7 +111,13 @@ def position_policy(
     *,
     default_min_update_seconds: float = DEFAULT_MIN_UPDATE_SECONDS,
 ) -> tuple[int, float, float]:
-    """Return the shared subscription period, minimum write interval and tolerance."""
+    """Resolved subscription period, minimum update interval and tolerance.
+
+    Position is created from the discovery spec like a sensor, so a per-path
+    policy for navigation.position lands on that spec (see
+    ``apply_entry_policies``). Without a spec, the module defaults apply unless
+    the caller supplies its own minimum update interval.
+    """
     period_ms = DEFAULT_PERIOD_MS
     min_update_seconds = default_min_update_seconds
     tolerance = DEFAULT_POSITION_TOLERANCE_M
@@ -108,7 +132,10 @@ def position_policy(
 
 
 def coordinate_distance(a: tuple[float, float], b: tuple[float, float]) -> float:
-    # Haversine distance on a sphere, using Earth's mean radius in meters.
+    # Haversine distance on a sphere:
+    # 1) Convert lat/lon deltas to radians.
+    # 2) Compute haversine of the central angle (sin²(Δφ/2) + cosφ1·cosφ2·sin²(Δλ/2)).
+    # 3) Convert the central angle back to meters using Earth's mean radius.
     lat1, lon1 = a
     lat2, lon2 = b
     dlat = math.radians(lat2 - lat1)

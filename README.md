@@ -76,7 +76,7 @@ Units and icons are suggested when metadata is available, and names are made hum
 
 When `navigation.position` is discovered, the integration creates one GPS `device_tracker` for the vessel. Use it on the Home Assistant map or in zone automations. The existing `geo_location` entity remains available for the Signal K track card and keeps its original update cadence.
 
-Use `last_fix_at` rather than Home Assistant's `last_updated` to check GPS freshness. It reports the UTC timestamp from the Signal K position delta, never the time Home Assistant received or wrote it. The tracker omits `last_fix_at` if the timestamp is missing, invalid, or more than five seconds ahead of Home Assistant's clock. A replayed position cannot replace a newer pending fix.
+Use `last_fix_at` rather than Home Assistant's `last_updated` to check GPS freshness. It reports the UTC timestamp from the Signal K position delta, never the time Home Assistant received or wrote it. The tracker omits `last_fix_at` if the timestamp is missing, invalid, or more than 60 seconds ahead of Home Assistant's clock; the log then shows a warning. A replayed position never replaces a newer one. To investigate a missing or old fix time, compare `last_fix_by_path` with `last_update_by_path` in the integration's diagnostics.
 
 New fixes are written even when the vessel is stationary, with a five-second minimum interval by default. To change it, use the `min_update_seconds` override for `navigation.position`. Movement tolerance does not apply to the tracker, and GPS accuracy uses Home Assistant's default.
 

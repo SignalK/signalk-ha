@@ -40,6 +40,7 @@ async def test_diagnostics_redacts_urls(hass) -> None:
         reconnect_count=0,
         last_message=None,
         last_update_by_path={},
+        last_fix_by_path={},
         last_backoff=0.0,
         subscribed_paths=[],
         notification_count=0,
@@ -99,6 +100,7 @@ async def test_diagnostics_handles_none_timestamps(hass) -> None:
         reconnect_count=0,
         last_message=None,
         last_update_by_path={"navigation.speedOverGround": None},
+        last_fix_by_path={"navigation.position": dt_util.utc_from_timestamp(0)},
         last_backoff=0.0,
         subscribed_paths=[],
         notification_count=0,
@@ -113,6 +115,7 @@ async def test_diagnostics_handles_none_timestamps(hass) -> None:
 
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
     assert diagnostics["last_update_by_path"]["navigation.speedOverGround"] is None
+    assert diagnostics["last_fix_by_path"] == {"navigation.position": "1970-01-01T00:00:00+00:00"}
 
 
 def _coordinator(**overrides) -> SimpleNamespace:
@@ -131,6 +134,7 @@ def _coordinator(**overrides) -> SimpleNamespace:
         "reconnect_count": 0,
         "last_message": None,
         "last_update_by_path": {},
+        "last_fix_by_path": {},
         "last_backoff": 0.0,
         "subscribed_paths": [],
         "notification_count": 0,
