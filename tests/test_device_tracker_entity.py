@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 
@@ -28,7 +29,7 @@ from custom_components.signalk_ha.discovery import apply_entry_policies, discove
 
 FIX_AT = datetime(2026, 1, 1, tzinfo=UTC)
 POSITION = {"latitude": 1.0, "longitude": 2.0}
-TRACKER_ID = "device_tracker.navigation_position"
+TRACKER_ID = "device_tracker.example_vessel_position"
 
 
 def _discovery(entry, has_position=True):
@@ -111,14 +112,18 @@ def _send_position(entry, timestamp, position=POSITION, *, flush=True):
         coordinator._schedule_flush(immediate=True)
 
 
+@pytest.mark.parametrize(
+    ("prefix", "object_id"),
+    [("", "example_vessel_position"), ("vessel", "vessel_navigation_position")],
+)
 async def test_tracker_shares_device_and_subscribes_without_geo_location(
-    hass, setup_tracker
+    hass, setup_tracker, prefix, object_id
 ) -> None:
-    entry = await setup_tracker(prefix="vessel")
+    entry = await setup_tracker(prefix=prefix)
     registry = er.async_get(hass)
     unique_id = f"signalk:{entry.entry_id}:{SK_PATH_POSITION}"
     tracker_id = registry.async_get_entity_id("device_tracker", DOMAIN, unique_id)
-    assert tracker_id == "device_tracker.vessel_navigation_position"
+    assert tracker_id == f"device_tracker.{object_id}"
     tracker = registry.async_get(tracker_id)
     geo = registry.async_get(registry.async_get_entity_id("geo_location", DOMAIN, unique_id))
     assert tracker is not None and not tracker.disabled
@@ -177,7 +182,7 @@ async def test_tracker_availability_follows_position_and_receipt(hass, setup_tra
 
     _send_position(entry, FIX_AT, {"latitude": "invalid", "longitude": 2.0})
     assert hass.states.get(TRACKER_ID).state == STATE_UNAVAILABLE
-    _send_position(entry, FIX_AT)
+    _send_position(entry, FIX_AT + timedelta(seconds=1))
     assert hass.states.get(TRACKER_ID).state == STATE_NOT_HOME
 
     entry.runtime_data.discovery.async_set_updated_data(_discovery(entry, has_position=False))
@@ -252,16 +257,87 @@ async def test_replay_does_not_replace_pending_position(
     assert attributes["longitude"] == moved["longitude"]
 
 
-async def test_tracker_recovers_after_future_dated_fix(
+async def test_replay_does_not_cancel_pending_position_without_timestamp(
+    hass, setup_tracker, tracker_clock, pending_write
+) -> None:
+    entry = await setup_tracker()
+    entry.runtime_data.coordinator._set_state(ConnectionState.CONNECTED)
+    _send_position(entry, FIX_AT)
+    tracker_clock.return_value += 1
+    moved = {"latitude": 1.001, "longitude": 2.001}
+    _send_position(entry, None, moved)
+    _send_position(entry, FIX_AT)
+
+    timer, cancellations = pending_write
+    cancellations[0].assert_not_called()
+    tracker_clock.return_value += 4
+    timer.call_args.args[2](dt_util.utcnow())
+    attributes = hass.states.get(TRACKER_ID).attributes
+    assert attributes["latitude"] == moved["latitude"]
+    assert "last_fix_at" not in attributes
+
+
+async def test_replay_after_empty_position_stays_unavailable(hass, setup_tracker) -> None:
+    entry = await setup_tracker()
+    entry.runtime_data.coordinator._set_state(ConnectionState.CONNECTED)
+    _send_position(entry, FIX_AT)
+    _send_position(entry, FIX_AT + timedelta(seconds=1), None)
+    _send_position(entry, FIX_AT - timedelta(hours=1))
+    assert hass.states.get(TRACKER_ID).state == STATE_UNAVAILABLE
+
+    newer = FIX_AT + timedelta(seconds=2)
+    _send_position(entry, newer)
+    assert hass.states.get(TRACKER_ID).attributes["last_fix_at"] == newer.isoformat()
+
+
+async def test_tracker_tolerates_slow_home_assistant_clock(
     hass, setup_tracker, tracker_clock, monkeypatch
+) -> None:
+    entry = await setup_tracker()
+    entry.runtime_data.coordinator._set_state(ConnectionState.CONNECTED)
+    now = dt_util.utcnow()
+    monkeypatch.setattr(dt_util, "utcnow", lambda: now)
+    ahead = now + timedelta(seconds=45)
+    _send_position(entry, ahead)
+    published = hass.states.get(TRACKER_ID)
+    assert published.attributes["last_fix_at"] == ahead.isoformat()
+
+    tracker_clock.return_value += 5
+    _send_position(entry, now - timedelta(hours=1), {"latitude": 1.5, "longitude": 2.5})
+    assert hass.states.get(TRACKER_ID) is published
+
+
+async def test_tracker_recovers_after_clock_is_set_back(
+    hass, setup_tracker, tracker_clock, monkeypatch
+) -> None:
+    entry = await setup_tracker()
+    receipt_clock = Mock(return_value=dt_util.utcnow())
+    monkeypatch.setattr(dt_util, "utcnow", receipt_clock)
+    entry.runtime_data.coordinator._set_state(ConnectionState.CONNECTED)
+    _send_position(entry, receipt_clock.return_value)
+
+    receipt_clock.return_value -= timedelta(hours=2)
+    tracker_clock.return_value += 5
+    corrected = receipt_clock.return_value
+    _send_position(entry, corrected, {"latitude": 1.5, "longitude": 2.5})
+    attributes = hass.states.get(TRACKER_ID).attributes
+    assert attributes["last_fix_at"] == corrected.isoformat()
+    assert attributes["latitude"] == 1.5
+
+
+async def test_tracker_recovers_after_future_dated_fix(
+    hass, setup_tracker, tracker_clock, monkeypatch, caplog
 ) -> None:
     entry = await setup_tracker()
     coordinator = entry.runtime_data.coordinator
     coordinator._set_state(ConnectionState.CONNECTED)
     now = dt_util.utcnow()
     monkeypatch.setattr(dt_util, "utcnow", lambda: now)
-    _send_position(entry, now + timedelta(days=90))
+    coordinator._log_times["future_position_timestamp"] = time.monotonic() - 100.0
+    for _ in range(2):
+        _send_position(entry, now + timedelta(days=90))
     assert "last_fix_at" not in hass.states.get(TRACKER_ID).attributes
+    assert caplog.text.count("Ignoring the Signal K position timestamp") == 1
 
     tracker_clock.return_value += 5
     corrected = now + timedelta(seconds=5)
@@ -302,4 +378,4 @@ async def test_tracker_missing_fix_and_replay_do_not_advance_last_fix(
     coordinator._set_state(ConnectionState.RECONNECTING)
     assert hass.states.get(TRACKER_ID).state == STATE_UNAVAILABLE
     coordinator._set_state(ConnectionState.CONNECTED)
-    assert hass.states.get(TRACKER_ID).attributes["last_fix_at"] == FIX_AT.isoformat()
+    assert "last_fix_at" not in hass.states.get(TRACKER_ID).attributes

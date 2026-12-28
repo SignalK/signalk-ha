@@ -74,9 +74,10 @@ class SignalKPositionTracker(CoordinatorEntity[SignalKCoordinator], TrackerEntit
         self._discovery = discovery
         self._attr_device_info = build_device_info(entry)
         self._attr_unique_id = f"signalk:{entry.entry_id}:{SK_PATH_POSITION}"
-        # Keep the vessel's display name out of the generated entity ID.
-        object_id = build_object_id(SK_PATH_POSITION, prefix=entity_id_prefix_for_entry(entry))
-        self.entity_id = f"device_tracker.{object_id}"
+        if prefix := entity_id_prefix_for_entry(entry):
+            # Newer Home Assistant versions put the device name before a
+            # suggested_object_id, so set the documented prefixed ID explicitly.
+            self.entity_id = f"device_tracker.{build_object_id(SK_PATH_POSITION, prefix=prefix)}"
 
         policy = path_policies_from_entry(entry).get(SK_PATH_POSITION)
         self._default_min_update_seconds = (
@@ -84,8 +85,7 @@ class SignalKPositionTracker(CoordinatorEntity[SignalKCoordinator], TrackerEntit
         )
         self._last_write: float | None = None
         self._last_available: bool | None = None
-        self._last_received_at: datetime | None = None
-        self._newest_fix_at: datetime | None = None
+        self._last_fix: PositionFix | None = None
         self._cancel_pending_write: Callable[[], None] | None = None
 
     async def async_added_to_hass(self) -> None:
@@ -144,13 +144,8 @@ class SignalKPositionTracker(CoordinatorEntity[SignalKCoordinator], TrackerEntit
         """Return None to skip, zero to publish now, or seconds until the next write."""
         if self._last_write is None or available != self._last_available:
             return 0.0
-        if not available or fix is None:
-            return None
-        if fix.fix_at is None:
-            # Receipt time can schedule a write but cannot establish GPS freshness.
-            if fix.received_at == self._last_received_at:
-                return None
-        elif self._newest_fix_at is not None and fix.fix_at <= self._newest_fix_at:
+        # The coordinator creates a new object only for an accepted fix, never for a replay.
+        if not available or fix is self._last_fix:
             return None
 
         _, interval, _ = position_policy(
@@ -161,13 +156,8 @@ class SignalKPositionTracker(CoordinatorEntity[SignalKCoordinator], TrackerEntit
     def _record_write(self, now: float, available: bool, fix: PositionFix | None) -> None:
         self._last_write = now
         self._last_available = available
-        if not available or fix is None:
-            return
-        self._last_received_at = fix.received_at
-        if fix.fix_at is not None and (
-            self._newest_fix_at is None or fix.fix_at > self._newest_fix_at
-        ):
-            self._newest_fix_at = fix.fix_at
+        if available:
+            self._last_fix = fix
 
     @callback
     def _async_flush_pending_write(self, _now: datetime) -> None:
