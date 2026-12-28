@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
 
 from homeassistant.util import dt as dt_util
 
@@ -13,8 +16,49 @@ from .const import (
     DEFAULT_STALE_SECONDS,
     SK_PATH_POSITION,
 )
-from .coordinator import SignalKCoordinator, SignalKDiscoveryCoordinator
-from .discovery import DiscoveredEntity
+
+if TYPE_CHECKING:  # pragma: no cover - typing-only imports
+    from .coordinator import SignalKCoordinator, SignalKDiscoveryCoordinator
+    from .discovery import DiscoveredEntity
+
+_MAX_CLOCK_SKEW = timedelta(seconds=5)
+
+
+@dataclass(frozen=True)
+class PositionFix:
+    latitude: float
+    longitude: float
+    fix_at: datetime | None
+    received_at: datetime
+
+
+def select_tracker_fix(
+    previous: PositionFix | None, raw: object, fix_at: datetime | None, received_at: datetime
+) -> PositionFix | None:
+    """Keep the newest tracker position together with its own source timestamp."""
+    if not isinstance(raw, dict):
+        return None
+    latitude = raw.get("latitude")
+    longitude = raw.get("longitude")
+    if not _valid_coordinate(latitude, 90) or not _valid_coordinate(longitude, 180):
+        return None
+    # A bad GPS clock must not suppress valid fixes after the clock is corrected.
+    if fix_at is not None and fix_at - received_at > _MAX_CLOCK_SKEW:
+        fix_at = None
+    if (
+        previous is not None
+        and previous.fix_at is not None
+        and fix_at is not None
+        and fix_at <= previous.fix_at
+    ):
+        return previous
+    return PositionFix(float(latitude), float(longitude), fix_at, received_at)
+
+
+def _valid_coordinate(value: object, limit: int) -> bool:
+    return (
+        isinstance(value, (float, int)) and not isinstance(value, bool) and -limit <= value <= limit
+    )
 
 
 def position_spec(discovery: SignalKDiscoveryCoordinator) -> DiscoveredEntity | None:

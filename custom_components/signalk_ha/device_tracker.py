@@ -19,7 +19,13 @@ from .coordinator import SignalKCoordinator, SignalKDiscoveryCoordinator
 from .device_info import build_device_info
 from .entity_utils import build_object_id, entity_id_prefix_for_entry
 from .policy import default_policy_from_entry, path_policies_from_entry
-from .position import position_is_stale, position_path_available, position_policy, position_spec
+from .position import (
+    PositionFix,
+    position_is_stale,
+    position_path_available,
+    position_policy,
+    position_spec,
+)
 
 PARALLEL_UPDATES = 1
 
@@ -33,20 +39,23 @@ async def async_setup_entry(
     discovery = runtime.discovery
     unique_id = f"signalk:{entry.entry_id}:{SK_PATH_POSITION}"
     registry = er.async_get(hass)
-    if position_spec(discovery) is not None or registry.async_get_entity_id(
-        "device_tracker", DOMAIN, unique_id
-    ):
-        async_add_entities([SignalKPositionTracker(runtime.coordinator, discovery, entry)])
-        return
+    created = False
 
     @callback
     def _async_discover_position() -> None:
-        if position_spec(discovery) is not None:
-            unsubscribe()
-            async_add_entities([SignalKPositionTracker(runtime.coordinator, discovery, entry)])
+        nonlocal created
+        if created:
+            return
+        if position_spec(discovery) is None and not registry.async_get_entity_id(
+            "device_tracker", DOMAIN, unique_id
+        ):
+            return
+        created = True
+        async_add_entities([SignalKPositionTracker(runtime.coordinator, discovery, entry)])
 
-    unsubscribe = discovery.async_add_listener(_async_discover_position)
-    entry.async_on_unload(unsubscribe)
+    _async_discover_position()
+    if not created:
+        entry.async_on_unload(discovery.async_add_listener(_async_discover_position))
 
 
 class SignalKPositionTracker(CoordinatorEntity[SignalKCoordinator], TrackerEntity):
@@ -83,89 +92,82 @@ class SignalKPositionTracker(CoordinatorEntity[SignalKCoordinator], TrackerEntit
         await super().async_added_to_hass()
         self.async_on_remove(self._async_cancel_pending_write)
         # Home Assistant publishes the initial state after this hook returns.
-        self._record_write(
-            monotonic(),
-            self.available,
-            self.coordinator.last_update_by_path.get(SK_PATH_POSITION),
-            self.coordinator.last_fix_by_path.get(SK_PATH_POSITION),
-        )
+        self._record_write(monotonic(), self.available, self.coordinator.tracker_fix)
 
     @property
     def available(self) -> bool:
         return (
             self.coordinator.is_connected
             and position_path_available(self._discovery)
-            and self.latitude is not None
-            and self.longitude is not None
+            and self.coordinator.tracker_fix is not None
             and not position_is_stale(self.coordinator)
         )
 
     @property
     def latitude(self) -> float | None:
-        return self._coordinate("latitude", 90)
+        fix = self.coordinator.tracker_fix
+        return fix.latitude if fix is not None else None
 
     @property
     def longitude(self) -> float | None:
-        return self._coordinate("longitude", 180)
-
-    def _coordinate(self, key: str, limit: int) -> float | None:
-        raw = self.coordinator.latest_value(SK_PATH_POSITION)
-        if not isinstance(raw, dict):
-            return None
-        value = raw.get(key)
-        if not isinstance(value, (float, int)) or isinstance(value, bool):
-            return None
-        return float(value) if -limit <= value <= limit else None
+        fix = self.coordinator.tracker_fix
+        return fix.longitude if fix is not None else None
 
     @property
     def extra_state_attributes(self) -> dict[str, str]:
-        fix_at = self.coordinator.last_fix_by_path.get(SK_PATH_POSITION)
-        return {"last_fix_at": fix_at.isoformat()} if fix_at is not None else {}
+        fix = self.coordinator.tracker_fix
+        if fix is None or fix.fix_at is None:
+            return {}
+        return {"last_fix_at": fix.fix_at.isoformat()}
 
     @callback
     def _handle_coordinator_update(self) -> None:
         available = self.available
-        received_at = self.coordinator.last_update_by_path.get(SK_PATH_POSITION)
-        fix_at = self.coordinator.last_fix_by_path.get(SK_PATH_POSITION)
+        fix = self.coordinator.tracker_fix
         now = monotonic()
-
-        if self._last_write is not None and available == self._last_available:
-            if fix_at is None:
-                # Receipt time can schedule a write but cannot establish GPS freshness.
-                is_new = received_at is not None and received_at != self._last_received_at
-            else:
-                is_new = self._newest_fix_at is None or fix_at > self._newest_fix_at
-            if not available or not is_new:
-                self._async_cancel_pending_write()
-                return
-
-            _, interval, _ = position_policy(
-                self._discovery, default_min_update_seconds=self._default_min_update_seconds
-            )
-            remaining = self._last_write + interval - now
-            if remaining > 0:
-                if self._cancel_pending_write is None:
-                    self._cancel_pending_write = async_call_later(
-                        self.hass, remaining, self._async_flush_pending_write
-                    )
-                return
+        delay = self._write_delay(now, available, fix)
+        if delay is None:
+            self._async_cancel_pending_write()
+            return
+        if delay > 0:
+            if self._cancel_pending_write is None:
+                self._cancel_pending_write = async_call_later(
+                    self.hass, delay, self._async_flush_pending_write
+                )
+            return
 
         self._async_cancel_pending_write()
-        self._record_write(now, available, received_at, fix_at)
+        self._record_write(now, available, fix)
         self.async_write_ha_state()
 
-    def _record_write(
-        self, now: float, available: bool, received_at: datetime | None, fix_at: datetime | None
-    ) -> None:
+    def _write_delay(self, now: float, available: bool, fix: PositionFix | None) -> float | None:
+        """Return None to skip, zero to publish now, or seconds until the next write."""
+        if self._last_write is None or available != self._last_available:
+            return 0.0
+        if not available or fix is None:
+            return None
+        if fix.fix_at is None:
+            # Receipt time can schedule a write but cannot establish GPS freshness.
+            if fix.received_at == self._last_received_at:
+                return None
+        elif self._newest_fix_at is not None and fix.fix_at <= self._newest_fix_at:
+            return None
+
+        _, interval, _ = position_policy(
+            self._discovery, default_min_update_seconds=self._default_min_update_seconds
+        )
+        return max(0.0, self._last_write + interval - now)
+
+    def _record_write(self, now: float, available: bool, fix: PositionFix | None) -> None:
         self._last_write = now
         self._last_available = available
-        self._last_received_at = received_at
-        if (
-            available
-            and fix_at is not None
-            and (self._newest_fix_at is None or fix_at > self._newest_fix_at)
+        if not available or fix is None:
+            return
+        self._last_received_at = fix.received_at
+        if fix.fix_at is not None and (
+            self._newest_fix_at is None or fix.fix_at > self._newest_fix_at
         ):
-            self._newest_fix_at = fix_at
+            self._newest_fix_at = fix.fix_at
 
     @callback
     def _async_flush_pending_write(self, _now: datetime) -> None:
