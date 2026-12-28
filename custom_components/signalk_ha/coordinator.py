@@ -44,11 +44,13 @@ from .const import (
     DEFAULT_POLICY,
     DEFAULT_REFRESH_INTERVAL_HOURS,
     DOMAIN,
+    SK_PATH_POSITION,
     notification_event_type,
 )
 from .discovery import DiscoveryResult, MetadataConflict, apply_entry_policies, discover_entities
 from .identity import resolve_vessel_identity
 from .parser import extract_notifications, extract_sources, extract_timestamps, extract_values
+from .position import PositionFix, select_tracker_fix
 from .rest import (
     async_fetch_discovery,
     async_fetch_vessel_self,
@@ -282,6 +284,7 @@ class SignalKCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_message = None
         self._last_update_by_path: dict[str, datetime] = {}
         self._last_fix_by_path: dict[str, datetime] = {}
+        self._tracker_fix: PositionFix | None = None
         self._last_source_by_path: dict[str, str] = {}
         self._stats = SignalKStats()
         self._data_cache: dict[str, Any] = {}
@@ -351,9 +354,9 @@ class SignalKCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def last_fix_by_path(self) -> dict[str, datetime]:
         return dict(self._last_fix_by_path)
 
-    def latest_value(self, path: str) -> Any:
-        """Return the value matching the timestamps, even before the next flush."""
-        return self._data_cache.get(path)
+    @property
+    def tracker_fix(self) -> PositionFix | None:
+        return self._tracker_fix
 
     @property
     def last_source_by_path(self) -> dict[str, str]:
@@ -658,6 +661,15 @@ class SignalKCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 )
             self._last_fix_by_path.pop(path, None)
 
+        if SK_PATH_POSITION in changed:
+            # A replay can overwrite a newer fix before the next coalesced HA update.
+            # Keep the raw last-value cache unchanged for geo_location.
+            self._tracker_fix = select_tracker_fix(
+                self._tracker_fix,
+                changed[SK_PATH_POSITION],
+                self._last_fix_by_path.get(SK_PATH_POSITION),
+                now,
+            )
         self._data_cache.update(changed)
         self._schedule_flush()
 

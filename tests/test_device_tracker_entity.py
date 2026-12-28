@@ -159,6 +159,7 @@ async def test_tracker_late_discovery_or_registry_retention(hass, setup_tracker,
     assert registry.async_get_entity_id("device_tracker", DOMAIN, unique_id) == tracker_id
     assert SK_PATH_POSITION in entry.runtime_data.coordinator.subscribed_paths
     assert len(hass.states.async_entity_ids("device_tracker")) == 1
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_tracker_availability_follows_position_and_receipt(hass, setup_tracker) -> None:
@@ -221,6 +222,53 @@ async def test_tracker_publishes_stationary_and_trailing_fixes(
     cancellations[-1].assert_not_called()
     assert await hass.config_entries.async_unload(entry.entry_id)
     cancellations[-1].assert_called_once_with()
+
+
+@pytest.mark.parametrize("coalesced", [False, True])
+async def test_replay_does_not_replace_pending_position(
+    hass, setup_tracker, tracker_clock, pending_write, coalesced
+) -> None:
+    entry = await setup_tracker()
+    coordinator = entry.runtime_data.coordinator
+    coordinator._set_state(ConnectionState.CONNECTED)
+    _send_position(entry, FIX_AT)
+    tracker_clock.return_value += 1
+    newer = FIX_AT + timedelta(seconds=1)
+    moved = {"latitude": 1.001, "longitude": 2.001}
+    _send_position(entry, newer, moved, flush=not coalesced)
+    _send_position(entry, FIX_AT)
+
+    timer, cancellations = pending_write
+    timer.assert_called_once()
+    cancellations[0].assert_not_called()
+    assert hass.states.get(TRACKER_ID).attributes["latitude"] == POSITION["latitude"]
+    # Other platforms still see the last delta, not the tracker's pending fix.
+    assert coordinator.data[SK_PATH_POSITION] == POSITION
+    tracker_clock.return_value += 4
+    timer.call_args.args[2](dt_util.utcnow())
+    attributes = hass.states.get(TRACKER_ID).attributes
+    assert attributes["last_fix_at"] == newer.isoformat()
+    assert attributes["latitude"] == moved["latitude"]
+    assert attributes["longitude"] == moved["longitude"]
+
+
+async def test_tracker_recovers_after_future_dated_fix(
+    hass, setup_tracker, tracker_clock, monkeypatch
+) -> None:
+    entry = await setup_tracker()
+    coordinator = entry.runtime_data.coordinator
+    coordinator._set_state(ConnectionState.CONNECTED)
+    now = dt_util.utcnow()
+    monkeypatch.setattr(dt_util, "utcnow", lambda: now)
+    _send_position(entry, now + timedelta(days=90))
+    assert "last_fix_at" not in hass.states.get(TRACKER_ID).attributes
+
+    tracker_clock.return_value += 5
+    corrected = now + timedelta(seconds=5)
+    _send_position(entry, corrected, {"latitude": 1.5, "longitude": 2.5})
+    attributes = hass.states.get(TRACKER_ID).attributes
+    assert attributes["last_fix_at"] == corrected.isoformat()
+    assert attributes["latitude"] == 1.5
 
 
 async def test_tracker_missing_fix_and_replay_do_not_advance_last_fix(

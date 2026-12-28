@@ -30,7 +30,7 @@ If you prefer to install manually:
 2. Enter parameters (see Setup parameters below).
 3. Enable notifications and configure notification paths used for Event entities.
 4. If the Signal K server requires authentication, Home Assistant creates an access request. Approve it in the Signal K admin UI (Security > Access Requests); Home Assistant continues automatically after approval.
-5. The integration fetches vessel data and creates entities. The own-vessel GPS tracker is enabled by default when position is discovered; other entities start disabled.
+5. The integration fetches vessel data and creates entities. If it finds `navigation.position`, it enables the vessel's GPS tracker by default.
 6. Enable the entities you want in the entity registry and wait for updates.
 
 ### Setup parameters
@@ -68,7 +68,7 @@ Discovery is idempotent: re-runs can add new entities or refresh metadata withou
 
 ### Entity creation
 
-Except for the own-vessel GPS tracker, entities start disabled so you can choose what you want to update in Home Assistant.
+Discovered data sensors and the `geo_location` entity start disabled. The own-vessel GPS tracker and several [diagnostic sensors](#diagnostic-sensors) start enabled.
 For each path, the integration first consults the Signal K schema metadata, then merges in vessel‑specific metadata from `/vessels/self`. The entity attribute `spec_known` indicates whether the path exists in the Signal K specification.
 Units and icons are suggested when metadata is available, and names are made human‑readable; if duplicates exist, names are disambiguated using their path context (e.g., “Navigation Speed Over Ground” vs “Wind Speed Over Ground”).
 
@@ -76,7 +76,7 @@ Units and icons are suggested when metadata is available, and names are made hum
 
 When `navigation.position` is discovered, the integration creates one GPS `device_tracker` for the vessel. Use it on the Home Assistant map or in zone automations. The existing `geo_location` entity remains available for the Signal K track card and keeps its original update cadence.
 
-`last_fix_at` is the UTC timestamp carried by the Signal K position delta, not the time Home Assistant received or wrote it. It is omitted if the delta has no usable timestamp. A resent old fix does not count as a new GPS fix. Use `last_fix_at` rather than Home Assistant's `last_updated` to check GPS freshness.
+Use `last_fix_at` rather than Home Assistant's `last_updated` to check GPS freshness. It reports the UTC timestamp from the Signal K position delta, never the time Home Assistant received or wrote it. The tracker omits `last_fix_at` if the timestamp is missing, invalid, or more than five seconds ahead of Home Assistant's clock. A replayed position cannot replace a newer pending fix.
 
 New fixes are written even when the vessel is stationary, with a five-second minimum interval by default. To change it, use the `min_update_seconds` override for `navigation.position`. Movement tolerance does not apply to the tracker, and GPS accuracy uses Home Assistant's default.
 
@@ -191,14 +191,14 @@ actions:
 
 ### Diagnostic sensors
 
-Diagnostic sensors summarize connection health and message flow (disabled by default).
+Diagnostic sensors summarize connection health and message flow.
 
 | Sensor | Description | Default |
 | --- | --- | --- |
 | Connection State | WebSocket connection state (`connected`, `connecting`, `reconnecting`, `disconnected`). | On |
 | Last Error | Last recorded connection or parsing error (if any). | On |
 | Reconnect Count | Number of reconnects since startup. | On |
-| Last Message | Timestamp of the last received WebSocket message. | On |
+| Last Message | Timestamp of the last received WebSocket message. | Off |
 | Notification Count | Number of notifications received since startup. | On |
 | Last Notification | Timestamp and attributes for the last notification event. | On |
 | Message Count | Total messages received since startup. | Off |
