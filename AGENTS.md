@@ -332,7 +332,7 @@ Reload must be idempotent.
 
 Implement HA diagnostics endpoint exposing:
 - normalized REST/WS URLs (redacted)
-- vessel id + name
+- vessel id + name (redacted)
 - server_id + server_version
 - last REST refresh
 - WS connection state
@@ -341,6 +341,7 @@ Implement HA diagnostics endpoint exposing:
 - reconnect/backoff counters
 - metadata conflicts
 - notification counters + last notification
+- error texts with server addresses removed
 
 Diagnostics must allow debugging without SSH.
 

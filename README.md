@@ -231,6 +231,10 @@ If no history provider is installed, the card shows a notice instead of the trac
 
 Any signed-in Home Assistant user can read history through these commands, like other read-only data, so dashboards work for non-admin crew. This includes every path the history provider records, not only paths with enabled entities.
 
+## Privacy
+
+- Diagnostics are safe to attach to an issue: server addresses, the vessel id (MMSI), the vessel name and the content of the last notification are redacted.
+
 ## Troubleshooting
 
 - Verify the REST URL is reachable in a browser or `curl`.
