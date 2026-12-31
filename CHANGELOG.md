@@ -1,27 +1,34 @@
 # Changelog
 
-## Unreleased
+## 5.0.0
 
 ### Breaking Changes
 
 - `environment.outside.humidity` reports `%` (0-100) instead of the raw Signal K `ratio` (0-1), as `environment.outside.relativeHumidity` already does. Automations, templates and dashboards that use the ratio need updating, and so does a path policy tolerance set for this path, which now counts in percentage points.
 - Battery `capacity.stateOfCharge` and `capacity.stateOfHealth` report `%` (0-100) instead of the raw Signal K `ratio` (0-1). Automations, templates and dashboards that use the ratio need updating. Path policy `tolerance` overrides for these paths now apply to the percent value: multiply them by 100 (`0.02` becomes `2`).
 
+### Features
+
+- Add a GPS `device_tracker` for the vessel, for the Home Assistant map and zone automations. It is created enabled when the server provides `navigation.position`, also on existing installations. Contributed by tomer-w.
+  - `last_fix_at` tells when the GPS fix was taken, so automations can detect an old position. Replayed old positions are ignored.
+  - New fixes are written every 5 seconds at most, also when the vessel is not moving, and the recorder keeps them as location history. Set a path policy `min_update_seconds` for `navigation.position` to write less often, or disable the entity.
+  - The `geo_location` entity is unchanged.
+- Home Assistant can now convert depths, temperatures, outside and inside pressure, and battery time remaining to other units, because these sensors have a device class.
+  - With US units, new entities show ft, °F and inHg.
+  - Existing entities, including ones that are still disabled, keep their unit. Change it in the entity settings; statistics are kept.
+  - Time remaining stays in seconds until you choose another unit, such as hours.
+  - Sensors with a device class use Home Assistant's icon for it.
+- Battery state of charge has the `battery` device class, and outside and inside humidity have the `humidity` device class.
+- Record long-term statistics for battery state of charge and state of health, `environment.outside.humidity` and inside relative humidity.
+- Update depth (DBT, DBS, DBK) when it changes by 0.1 m, no longer only after more than 0.5 m. Smaller changes could stay hidden for up to 5 minutes. This records more states; set a path policy `tolerance` to change it.
+
 ### Bug Fixes
 
+- Stop rounding most numeric sensors to whole numbers. A depth of 1.94 m was shown as 2 m and a temperature of 21.7 °C as 22 °C. Only the display was affected, not the recorded values. Angles, most percentages, power and durations are still shown without decimals; battery state of charge and state of health have one.
 - Keep the `last_seen` attribute out of the recorder. It changed on every update, so each recorded state stored its own copy of all attributes and the database grew quickly. The attribute is still available on the live entities. Rows recorded earlier disappear with the normal recorder purge.
-- Stop rounding most numeric sensors to whole numbers. A depth of 1.94 m was shown as 2 m and a temperature of 21.7 °C as 22 °C. Only the display was affected, not the recorded values. Angles, percentages, power and durations are still shown without decimals.
-- Set device classes for depth (DBT, DBS, DBK and transducer to keel), water and outside temperature, outside pressure and outside humidity, so Home Assistant can convert depth, temperature and pressure. With US units, new entities show ft, °F and inHg. Existing entities, including ones that are still disabled, keep their unit; change it in the entity settings. These sensors now use Home Assistant's icon for their device class.
-- Record long-term statistics for outside humidity.
-- Give battery state of charge the `battery` device class, and record long-term statistics for state of charge and state of health. Both are shown with one decimal.
-- Set device classes for battery temperature and time remaining, so Home Assistant can convert them. With US units, new battery temperature entities show °F. Time remaining stays in seconds until another unit, such as hours, is chosen in the entity settings.
 - Stop using the `async_timeout` package, which the integration did not declare and recent Home Assistant versions no longer install themselves. Without it the integration could not be loaded.
-- Update depth (DBT, DBS, DBK) when it changes by 0.1 m, no longer only after more than 0.5 m. Smaller changes could stay hidden for up to 5 minutes. This records more states; set a path policy `tolerance` to change it.
 - Keep the display precision of sensors when Home Assistant starts while the Signal K server is unreachable, and set it for sensors that have no value yet when they are discovered. Values such as 56.99999999999999 were shown until the integration was reloaded.
-- Set device classes for temperature, dew point, heat index, pressure and relative humidity below `environment.inside`, with or without a zone, and for `environment.depth.surfaceToTransducer`, so Home Assistant can convert them. As above, existing entities keep their unit.
-- Record long-term statistics for inside relative humidity.
-- Set the temperature device class for all other temperatures converted from Kelvin too, such as engines, tanks, chargers, outside dew point and wind chill, so Home Assistant can convert them. As above, existing entities keep their unit and use Home Assistant's icon.
-- Show the correct value for sensors that the server sends in `°F` when Home Assistant starts while it is unreachable. They were converted as if they were angles.
+- Show the correct value for sensors that the server sends in `°F` when Home Assistant starts while the server is unreachable. They were converted as if they were angles.
 
 ## 4.0.0
 
