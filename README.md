@@ -89,6 +89,8 @@ The churn‑reduction pipeline has multiple layers that work together:
 - Entity throttling: each entity enforces a minimum update interval plus a per‑path tolerance so tiny value changes do not trigger writes.
 - Staleness: if updates stop, entities are marked unavailable after `stale_seconds`.
 
+The `last_seen` attribute is live only: it is available to dashboards, templates and automations, but it is left out of the recorder because it changes with every update and would grow the database.
+
 The global defaults for subscription period and minimum update interval are set in Options. Individual paths can be tuned further with per‑path policy overrides (see below).
 
 ### Path policy tuning
