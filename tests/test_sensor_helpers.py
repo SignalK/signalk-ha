@@ -3,6 +3,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
 from homeassistant.components.sensor import ATTR_STATE_CLASS, SensorDeviceClass, SensorStateClass
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -191,8 +192,8 @@ async def test_registry_sensor_specs_inferrs_schema_conversion_from_registry_uni
     registry.async_get_or_create(
         "sensor",
         DOMAIN,
-        f"signalk:{entry.entry_id}:environment.outside.temperature",
-        suggested_object_id="outside_temperature",
+        f"signalk:{entry.entry_id}:environment.inside.temperature",
+        suggested_object_id="inside_temperature",
         config_entry=entry,
         unit_of_measurement="°C",
         capabilities={ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT},
@@ -201,7 +202,7 @@ async def test_registry_sensor_specs_inferrs_schema_conversion_from_registry_uni
     specs = _registry_sensor_specs(hass, entry)
     assert specs
     spec = specs[0]
-    assert spec.path == "environment.outside.temperature"
+    assert spec.path == "environment.inside.temperature"
     assert spec.unit == "°C"
     assert spec.state_class == SensorStateClass.MEASUREMENT
     assert spec.conversion == Conversion.K_TO_C
@@ -215,8 +216,8 @@ async def test_registry_sensor_specs_does_not_infer_conversion_without_unit_alig
     registry.async_get_or_create(
         "sensor",
         DOMAIN,
-        f"signalk:{entry.entry_id}:environment.outside.temperature",
-        suggested_object_id="outside_temperature_raw",
+        f"signalk:{entry.entry_id}:environment.inside.temperature",
+        suggested_object_id="inside_temperature_raw",
         config_entry=entry,
         unit_of_measurement="K",
     )
@@ -224,7 +225,7 @@ async def test_registry_sensor_specs_does_not_infer_conversion_without_unit_alig
     specs = _registry_sensor_specs(hass, entry)
     assert specs
     spec = specs[0]
-    assert spec.path == "environment.outside.temperature"
+    assert spec.path == "environment.inside.temperature"
     assert spec.unit == "K"
     assert spec.conversion is None
     assert spec.spec_known is True
@@ -237,8 +238,8 @@ async def test_registry_sensor_specs_uses_schema_unit_when_registry_unit_mismatc
     registry.async_get_or_create(
         "sensor",
         DOMAIN,
-        f"signalk:{entry.entry_id}:environment.outside.temperature",
-        suggested_object_id="outside_temperature_fahrenheit",
+        f"signalk:{entry.entry_id}:environment.inside.temperature",
+        suggested_object_id="inside_temperature_fahrenheit",
         config_entry=entry,
         unit_of_measurement="°F",
     )
@@ -246,10 +247,59 @@ async def test_registry_sensor_specs_uses_schema_unit_when_registry_unit_mismatc
     specs = _registry_sensor_specs(hass, entry)
     assert specs
     spec = specs[0]
-    assert spec.path == "environment.outside.temperature"
+    assert spec.path == "environment.inside.temperature"
     assert spec.unit == "K"
     assert spec.conversion is None
     assert spec.spec_known is True
+
+
+@pytest.mark.parametrize(
+    ("path", "stored_unit", "unit", "conversion", "device_class"),
+    [
+        (
+            "environment.outside.temperature",
+            "°F",
+            "°C",
+            Conversion.K_TO_C,
+            SensorDeviceClass.TEMPERATURE,
+        ),
+        ("environment.depth.belowKeel", "ft", "m", None, SensorDeviceClass.DISTANCE),
+        (
+            "environment.outside.pressure",
+            "inHg",
+            "hPa",
+            Conversion.PA_TO_HPA,
+            SensorDeviceClass.ATMOSPHERIC_PRESSURE,
+        ),
+        (
+            "environment.outside.humidity",
+            "ratio",
+            "%",
+            Conversion.RATIO_TO_PERCENT,
+            SensorDeviceClass.HUMIDITY,
+        ),
+    ],
+)
+async def test_registry_sensor_specs_mapped_path_ignores_the_displayed_unit(
+    hass, path, stored_unit, unit, conversion, device_class
+) -> None:
+    """The registry holds the unit shown to the user, which must not undo the mapping."""
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"signalk:{entry.entry_id}:{path}",
+        config_entry=entry,
+        unit_of_measurement=stored_unit,
+    )
+
+    spec = _registry_sensor_specs(hass, entry)[0]
+
+    assert spec.path == path
+    assert spec.unit == unit
+    assert spec.conversion == conversion
+    assert spec.device_class == device_class
 
 
 async def test_registry_sensor_specs_applies_the_unit_fallback(hass) -> None:

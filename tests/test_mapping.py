@@ -1,6 +1,10 @@
 import pytest
+from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
+from homeassistant.components.sensor.const import DEVICE_CLASS_STATE_CLASSES, DEVICE_CLASS_UNITS
+from homeassistant.const import PERCENTAGE, UnitOfLength, UnitOfPressure, UnitOfTemperature
 
 from custom_components.signalk_ha.mapping import (
+    _EXACT_MAPPING,
     Conversion,
     apply_conversion,
     expected_units,
@@ -37,8 +41,6 @@ def test_display_names() -> None:
 
 
 def test_navigation_log_mapping() -> None:
-    from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
-
     log = lookup_mapping("navigation.log")
     assert log is not None
     assert log.display_name == "Log"
@@ -52,3 +54,80 @@ def test_navigation_log_mapping() -> None:
     assert trip.display_name == "Trip Log"
     assert trip.conversion == Conversion.M_TO_NM
     assert trip.state_class == SensorStateClass.TOTAL_INCREASING
+
+
+_DISTANCE = (UnitOfLength.METERS, SensorDeviceClass.DISTANCE)
+_TEMPERATURE = (
+    UnitOfTemperature.CELSIUS,
+    SensorDeviceClass.TEMPERATURE,
+    SensorStateClass.MEASUREMENT,
+    Conversion.K_TO_C,
+    0.2,
+)
+_HUMIDITY = (
+    PERCENTAGE,
+    SensorDeviceClass.HUMIDITY,
+    SensorStateClass.MEASUREMENT,
+    Conversion.RATIO_TO_PERCENT,
+    0.5,
+)
+
+
+@pytest.mark.parametrize(
+    ("path", "display_name", "expected"),
+    [
+        (
+            "environment.depth.belowTransducer",
+            "DBT",
+            (*_DISTANCE, SensorStateClass.MEASUREMENT, None, 0.5),
+        ),
+        (
+            "environment.depth.belowSurface",
+            "DBS",
+            (*_DISTANCE, SensorStateClass.MEASUREMENT, None, 0.5),
+        ),
+        (
+            "environment.depth.belowKeel",
+            "DBK",
+            (*_DISTANCE, SensorStateClass.MEASUREMENT, None, 0.5),
+        ),
+        ("environment.depth.transducerToKeel", None, (*_DISTANCE, None, None, None)),
+        ("environment.water.temperature", None, _TEMPERATURE),
+        ("environment.outside.temperature", None, _TEMPERATURE),
+        (
+            "environment.outside.pressure",
+            None,
+            (
+                UnitOfPressure.HPA,
+                SensorDeviceClass.ATMOSPHERIC_PRESSURE,
+                SensorStateClass.MEASUREMENT,
+                Conversion.PA_TO_HPA,
+                0.5,
+            ),
+        ),
+        ("environment.outside.humidity", None, _HUMIDITY),
+        ("environment.outside.relativeHumidity", None, _HUMIDITY),
+    ],
+)
+def test_depth_and_outside_mappings(path: str, display_name: str | None, expected: tuple) -> None:
+    mapping = lookup_mapping(path)
+    assert mapping is not None
+    assert mapping.display_name == display_name
+    assert (
+        mapping.unit,
+        mapping.device_class,
+        mapping.state_class,
+        mapping.conversion,
+        mapping.tolerance,
+    ) == expected
+
+
+def test_mapped_device_classes_accept_their_unit_and_state_class() -> None:
+    # Home Assistant only logs a warning for an invalid combination, so catch it here.
+    for path, mapping in _EXACT_MAPPING.items():
+        device_class = mapping.device_class
+        if device_class is None:
+            continue
+        assert mapping.unit in DEVICE_CLASS_UNITS[device_class], path
+        if mapping.state_class is not None:
+            assert mapping.state_class in DEVICE_CLASS_STATE_CLASSES[device_class], path

@@ -1,10 +1,12 @@
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+import pytest
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
+from pytest_homeassistant_custom_component.common import MockConfigEntry, MockEntityPlatform
 
 from custom_components.signalk_ha.auth import SignalKAuthManager
 from custom_components.signalk_ha.const import (
@@ -20,7 +22,11 @@ from custom_components.signalk_ha.const import (
     DOMAIN,
 )
 from custom_components.signalk_ha.coordinator import ConnectionState, SignalKCoordinator
-from custom_components.signalk_ha.discovery import DiscoveredEntity, DiscoveryResult
+from custom_components.signalk_ha.discovery import (
+    DiscoveredEntity,
+    DiscoveryResult,
+    discover_entities,
+)
 from custom_components.signalk_ha.runtime import SignalKRuntimeData
 from custom_components.signalk_ha.sensor import (
     SignalKHealthSensor,
@@ -482,3 +488,80 @@ def test_sensor_sets_device_class_and_state_class() -> None:
     sensor = SignalKSensor(coordinator, discovery, entry, spec)
     assert sensor.device_class == SensorDeviceClass.SPEED
     assert sensor.state_class == SensorStateClass.MEASUREMENT
+
+
+@pytest.mark.parametrize(
+    ("registered_units", "expected"),
+    [
+        pytest.param(
+            {},
+            {
+                "environment.depth.belowKeel": ("ft", 6.365),
+                "environment.water.temperature": ("°F", 68.0),
+                "environment.outside.pressure": ("inHg", 29.92),
+            },
+            id="new",
+        ),
+        # Registered before these paths had a device class: an upgrade must not switch
+        # the unit under existing dashboards and automations.
+        pytest.param(
+            {
+                "environment.depth.belowKeel": "m",
+                "environment.water.temperature": "°C",
+                "environment.outside.pressure": "hPa",
+            },
+            {
+                "environment.depth.belowKeel": ("m", 1.94),
+                "environment.water.temperature": ("°C", 20.0),
+                "environment.outside.pressure": ("hPa", 1013.25),
+            },
+            id="existing",
+        ),
+    ],
+)
+async def test_us_units_apply_to_new_sensors_only(
+    hass, enable_custom_integrations, registered_units, expected
+) -> None:
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    for path, unit in registered_units.items():
+        er.async_get(hass).async_get_or_create(
+            "sensor",
+            DOMAIN,
+            f"signalk:{entry.entry_id}:{path}",
+            config_entry=entry,
+            unit_of_measurement=unit,
+        )
+    data = {
+        "environment": {
+            "depth": {"belowKeel": {"value": 1.94, "meta": {"units": "m"}}},
+            "water": {"temperature": {"value": 293.15, "meta": {"units": "K"}}},
+            "outside": {"pressure": {"value": 101325, "meta": {"units": "Pa"}}},
+        }
+    }
+    result = discover_entities(data, scopes=("environment",))
+    discovery = SimpleNamespace(data=result)
+    coordinator = SignalKCoordinator(hass, entry, Mock(), Mock(), SignalKAuthManager(None))
+    coordinator._state = ConnectionState.CONNECTED
+    coordinator.data = {
+        "environment.depth.belowKeel": 1.94,
+        "environment.water.temperature": 293.15,
+        "environment.outside.pressure": 101325,
+    }
+    now = dt_util.utcnow()
+    coordinator._last_update_by_path.update(dict.fromkeys(coordinator.data, now))
+    sensors = {
+        spec.path: SignalKSensor(coordinator, discovery, entry, spec) for spec in result.entities
+    }
+
+    platform = MockEntityPlatform(hass, domain="sensor", platform_name=DOMAIN)
+    platform.config_entry = entry
+    with patch.object(SignalKSensor, "_attr_entity_registry_enabled_default", True):
+        await platform.async_add_entities(sensors.values())
+    await hass.async_block_till_done()
+
+    for path, (unit, value) in expected.items():
+        state = hass.states.get(sensors[path].entity_id)
+        assert state.attributes["unit_of_measurement"] == unit
+        assert float(state.state) == pytest.approx(value, abs=0.01)

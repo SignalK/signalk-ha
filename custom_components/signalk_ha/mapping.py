@@ -25,8 +25,6 @@ from homeassistant.const import (
 # string so the integration works across a wider range of HA versions.
 _NMI = "nmi"
 
-DEVICE_CLASS_DEPTH = getattr(SensorDeviceClass, "DEPTH", None)
-
 
 # Headings, courses and wind angles wrap at 0/360 (or ±180), so an arithmetic mean points
 # the wrong way: 359° and 1° average to 180°. MEASUREMENT_ANGLE has Home Assistant compute
@@ -65,7 +63,7 @@ class PathMapping:
 # against the unit the sensor actually publishes -- after conversion -- rather than the
 # Signal K unit, because a path the conversion does not catch keeps its raw unit and is
 # therefore not settled: propulsion.port.oilPressure stays "Pa" while
-# environment.outside.pressure becomes "hPa". Gating on the reported unit leaves those
+# environment.inside.pressure becomes "hPa". Gating on the reported unit leaves those
 # alone on its own, with no list of conversion suffixes to keep in step.
 #
 # Deliberately narrower than the Signal K vocabulary. Units still open to conversion
@@ -211,7 +209,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     "environment.depth.belowTransducer": PathMapping(
         display_name="DBT",
         unit=UnitOfLength.METERS,
-        device_class=DEVICE_CLASS_DEPTH,
+        device_class=SensorDeviceClass.DISTANCE,
         state_class=SensorStateClass.MEASUREMENT,
         conversion=None,
         expected_units=("m",),
@@ -220,7 +218,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     "environment.depth.belowSurface": PathMapping(
         display_name="DBS",
         unit=UnitOfLength.METERS,
-        device_class=DEVICE_CLASS_DEPTH,
+        device_class=SensorDeviceClass.DISTANCE,
         state_class=SensorStateClass.MEASUREMENT,
         conversion=None,
         expected_units=("m",),
@@ -229,10 +227,66 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     "environment.depth.belowKeel": PathMapping(
         display_name="DBK",
         unit=UnitOfLength.METERS,
-        device_class=DEVICE_CLASS_DEPTH,
+        device_class=SensorDeviceClass.DISTANCE,
         state_class=SensorStateClass.MEASUREMENT,
         conversion=None,
         expected_units=("m",),
+        tolerance=0.5,
+    ),
+    # A fixed installation offset, not a measurement, so it records no statistics.
+    "environment.depth.transducerToKeel": PathMapping(
+        display_name=None,
+        unit=UnitOfLength.METERS,
+        device_class=SensorDeviceClass.DISTANCE,
+        state_class=None,
+        conversion=None,
+        expected_units=("m",),
+        tolerance=None,
+    ),
+    "environment.water.temperature": PathMapping(
+        display_name=None,
+        unit=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        conversion=Conversion.K_TO_C,
+        expected_units=("K",),
+        tolerance=0.2,
+    ),
+    "environment.outside.temperature": PathMapping(
+        display_name=None,
+        unit=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        conversion=Conversion.K_TO_C,
+        expected_units=("K",),
+        tolerance=0.2,
+    ),
+    "environment.outside.pressure": PathMapping(
+        display_name=None,
+        unit=UnitOfPressure.HPA,
+        device_class=SensorDeviceClass.ATMOSPHERIC_PRESSURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        conversion=Conversion.PA_TO_HPA,
+        expected_units=("Pa",),
+        tolerance=0.5,
+    ),
+    # Deprecated in the schema in favour of relativeHumidity, but still sent by servers.
+    "environment.outside.humidity": PathMapping(
+        display_name=None,
+        unit=PERCENTAGE,
+        device_class=SensorDeviceClass.HUMIDITY,
+        state_class=SensorStateClass.MEASUREMENT,
+        conversion=Conversion.RATIO_TO_PERCENT,
+        expected_units=("ratio",),
+        tolerance=0.5,
+    ),
+    "environment.outside.relativeHumidity": PathMapping(
+        display_name=None,
+        unit=PERCENTAGE,
+        device_class=SensorDeviceClass.HUMIDITY,
+        state_class=SensorStateClass.MEASUREMENT,
+        conversion=Conversion.RATIO_TO_PERCENT,
+        expected_units=("ratio",),
         tolerance=0.5,
     ),
     "environment.wind.speedApparent": PathMapping(

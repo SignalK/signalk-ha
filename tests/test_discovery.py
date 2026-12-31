@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from homeassistant.components.sensor import SensorStateClass
+from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 
 from custom_components.signalk_ha.const import (
     DEFAULT_PERIOD_MS,
@@ -571,13 +571,49 @@ def test_discovery_icon_defaults() -> None:
     data = {
         "electrical": {"batteries": {"0": {"voltage": {"value": 12.4}}}},
         "tanks": {"fuel": {"0": {"currentLevel": {"value": 0.5}}}},
-        "environment": {"outside": {"temperature": {"value": 300.0, "meta": {"units": "K"}}}},
+        "environment": {
+            "inside": {"temperature": {"value": 300.0, "meta": {"units": "K"}}},
+            "outside": {"temperature": {"value": 300.0, "meta": {"units": "K"}}},
+            "depth": {"belowKeel": {"value": 1.94, "meta": {"units": "m"}}},
+        },
     }
     result = discover_entities(data, scopes=("electrical", "tanks", "environment"))
     icons = {entity.path: entity.icon for entity in result.entities}
     assert icons["electrical.batteries.0.voltage"] == "mdi:battery"
     assert icons["tanks.fuel.0.currentLevel"] == "mdi:fuel"
-    assert icons["environment.outside.temperature"] == "mdi:thermometer"
+    assert icons["environment.inside.temperature"] == "mdi:thermometer"
+    # Home Assistant picks the icon for entities with a device class.
+    assert icons["environment.outside.temperature"] is None
+    assert icons["environment.depth.belowKeel"] is None
+
+
+@pytest.mark.parametrize("leaf", ["humidity", "relativeHumidity"])
+def test_discovery_outside_humidity_is_percent(leaf: str) -> None:
+    data = {"environment": {"outside": {leaf: {"value": 0.65, "meta": {"units": "ratio"}}}}}
+
+    result = discover_entities(data, scopes=("environment",))
+    (entity,) = result.entities
+
+    assert entity.unit == "%"
+    assert entity.device_class == SensorDeviceClass.HUMIDITY
+    assert entity.suggested_display_precision == 0
+    assert result.conflicts == []
+    assert convert_value(0.65, entity.conversion) == pytest.approx(65.0)
+
+
+@pytest.mark.parametrize(
+    ("meta", "expected"),
+    [
+        ({}, "Water Temperature"),
+        ({"displayName": "Sea Temp"}, "Sea Temp"),
+    ],
+)
+def test_discovery_water_temperature_name(meta: dict, expected: str) -> None:
+    data = {"environment": {"water": {"temperature": {"value": 290.0, "meta": meta}}}}
+
+    (entity,) = discover_entities(data, scopes=("environment",)).entities
+
+    assert entity.name == expected
 
 
 def test_discovery_navigation_log_converted_to_nautical_miles() -> None:
