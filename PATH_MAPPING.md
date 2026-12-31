@@ -14,6 +14,7 @@ This document captures current Signal K -> Home Assistant naming and unit mappin
 | `environment.depth.belowKeel` | `DBK` | `m` | `distance` | `` |
 | `environment.depth.belowSurface` | `DBS` | `m` | `distance` | `` |
 | `environment.depth.belowTransducer` | `DBT` | `m` | `distance` | `` |
+| `environment.depth.surfaceToTransducer` | `` | `m` | `distance` | `` |
 | `environment.depth.transducerToKeel` | `` | `m` | `distance` | `` |
 | `environment.outside.humidity` | `` | `%` | `humidity` | `ratio_to_percent` |
 | `environment.outside.pressure` | `` | `hPa` | `atmospheric_pressure` | `pa_to_hpa` |
@@ -39,11 +40,13 @@ This document captures current Signal K -> Home Assistant naming and unit mappin
 An empty display name means the name comes from the Signal K metadata or the path. The unit
 is what the integration reports; Home Assistant converts it for sensors with a convertible
 device class, following the unit system for new entities and the entity settings afterwards.
-`environment.depth.transducerToKeel` is a fixed offset and has no state class.
+`environment.depth.surfaceToTransducer` and `environment.depth.transducerToKeel` are fixed
+offsets and have no state class.
 
 ## Pattern Path Mapping
 
-`*` stands for one path segment, the instance id.
+`*` stands for one path segment, the instance id. The `environment.inside` rows also apply
+without a zone, as in `environment.inside.temperature`.
 
 | path | device class | unit | conversion |
 |---|---|---|---|
@@ -51,6 +54,12 @@ device class, following the unit system for new entities and the entity settings
 | `electrical.batteries.*.capacity.stateOfHealth` | `` | `%` | `ratio_to_percent` |
 | `electrical.batteries.*.capacity.timeRemaining` | `duration` | `s` | `` |
 | `electrical.batteries.*.temperature` | `temperature` | `°C` | `k_to_c` |
+| `environment.inside.*.dewPoint` | `temperature` | `°C` | `k_to_c` |
+| `environment.inside.*.dewPointTemperature` | `temperature` | `°C` | `k_to_c` |
+| `environment.inside.*.heatIndexTemperature` | `temperature` | `°C` | `k_to_c` |
+| `environment.inside.*.pressure` | `atmospheric_pressure` | `hPa` | `pa_to_hpa` |
+| `environment.inside.*.relativeHumidity` | `humidity` | `%` | `ratio_to_percent` |
+| `environment.inside.*.temperature` | `temperature` | `°C` | `k_to_c` |
 
 ## Circular Angles
 

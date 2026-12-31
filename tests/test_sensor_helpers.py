@@ -192,8 +192,8 @@ async def test_registry_sensor_specs_inferrs_schema_conversion_from_registry_uni
     registry.async_get_or_create(
         "sensor",
         DOMAIN,
-        f"signalk:{entry.entry_id}:environment.inside.temperature",
-        suggested_object_id="inside_temperature",
+        f"signalk:{entry.entry_id}:tanks.fuel.0.temperature",
+        suggested_object_id="fuel_temperature",
         config_entry=entry,
         unit_of_measurement="°C",
         capabilities={ATTR_STATE_CLASS: SensorStateClass.MEASUREMENT},
@@ -202,7 +202,7 @@ async def test_registry_sensor_specs_inferrs_schema_conversion_from_registry_uni
     specs = _registry_sensor_specs(hass, entry)
     assert specs
     spec = specs[0]
-    assert spec.path == "environment.inside.temperature"
+    assert spec.path == "tanks.fuel.0.temperature"
     assert spec.unit == "°C"
     assert spec.state_class == SensorStateClass.MEASUREMENT
     assert spec.conversion == Conversion.K_TO_C
@@ -216,8 +216,8 @@ async def test_registry_sensor_specs_does_not_infer_conversion_without_unit_alig
     registry.async_get_or_create(
         "sensor",
         DOMAIN,
-        f"signalk:{entry.entry_id}:environment.inside.temperature",
-        suggested_object_id="inside_temperature_raw",
+        f"signalk:{entry.entry_id}:tanks.fuel.0.temperature",
+        suggested_object_id="fuel_temperature_raw",
         config_entry=entry,
         unit_of_measurement="K",
     )
@@ -225,7 +225,7 @@ async def test_registry_sensor_specs_does_not_infer_conversion_without_unit_alig
     specs = _registry_sensor_specs(hass, entry)
     assert specs
     spec = specs[0]
-    assert spec.path == "environment.inside.temperature"
+    assert spec.path == "tanks.fuel.0.temperature"
     assert spec.unit == "K"
     assert spec.conversion is None
     assert spec.spec_known is True
@@ -238,8 +238,8 @@ async def test_registry_sensor_specs_uses_schema_unit_when_registry_unit_mismatc
     registry.async_get_or_create(
         "sensor",
         DOMAIN,
-        f"signalk:{entry.entry_id}:environment.inside.temperature",
-        suggested_object_id="inside_temperature_fahrenheit",
+        f"signalk:{entry.entry_id}:tanks.fuel.0.temperature",
+        suggested_object_id="fuel_temperature_fahrenheit",
         config_entry=entry,
         unit_of_measurement="°F",
     )
@@ -247,7 +247,7 @@ async def test_registry_sensor_specs_uses_schema_unit_when_registry_unit_mismatc
     specs = _registry_sensor_specs(hass, entry)
     assert specs
     spec = specs[0]
-    assert spec.path == "environment.inside.temperature"
+    assert spec.path == "tanks.fuel.0.temperature"
     assert spec.unit == "K"
     assert spec.conversion is None
     assert spec.spec_known is True

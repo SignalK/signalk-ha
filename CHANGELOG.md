@@ -18,6 +18,8 @@
 - Stop using the `async_timeout` package, which the integration did not declare and recent Home Assistant versions no longer install themselves. Without it the integration could not be loaded.
 - Update depth (DBT, DBS, DBK) when it changes by 0.1 m, no longer only after more than 0.5 m. Smaller changes could stay hidden for up to 5 minutes. This records more states; set a path policy `tolerance` to change it.
 - Keep the display precision of sensors when Home Assistant starts while the Signal K server is unreachable, and set it for sensors that have no value yet when they are discovered. Values such as 56.99999999999999 were shown until the integration was reloaded.
+- Set device classes for temperature, dew point, heat index, pressure and relative humidity below `environment.inside`, with or without a zone, and for `environment.depth.surfaceToTransducer`, so Home Assistant can convert them. As above, existing entities keep their unit.
+- Record long-term statistics for inside relative humidity.
 
 ## 4.0.0
 

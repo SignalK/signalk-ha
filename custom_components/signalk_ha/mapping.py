@@ -65,7 +65,7 @@ class PathMapping:
 # against the unit the sensor actually publishes -- after conversion -- rather than the
 # Signal K unit, because a path the conversion does not catch keeps its raw unit and is
 # therefore not settled: propulsion.port.oilPressure stays "Pa" while
-# environment.inside.pressure becomes "hPa". Gating on the reported unit leaves those
+# tanks.gas.0.pressure becomes "hPa". Gating on the reported unit leaves those
 # alone on its own, with no list of conversion suffixes to keep in step.
 #
 # Deliberately narrower than the Signal K vocabulary. Units still open to conversion
@@ -238,7 +238,16 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
         expected_units=("m",),
         tolerance=0.09,
     ),
-    # A fixed installation offset, not a measurement, so it records no statistics.
+    # Fixed installation offsets, not measurements, so they record no statistics.
+    "environment.depth.surfaceToTransducer": PathMapping(
+        display_name=None,
+        unit=UnitOfLength.METERS,
+        device_class=SensorDeviceClass.DISTANCE,
+        state_class=None,
+        conversion=None,
+        expected_units=("m",),
+        tolerance=None,
+    ),
     "environment.depth.transducerToKeel": PathMapping(
         display_name=None,
         unit=UnitOfLength.METERS,
@@ -397,7 +406,9 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     ),
 }
 
-# Paths whose instance id is free text, so they cannot be listed in _EXACT_MAPPING.
+# Paths whose instance id is free text, so they cannot be listed in _EXACT_MAPPING. For
+# `environment.inside` the zone is optional: a boat without zones reports the values
+# directly below it.
 #
 # Both charge levels are defined by the schema as "1 = 100%". Keeping them here rather
 # than in the suffix conversions means discovery and the registry restore share one rule,
@@ -455,6 +466,44 @@ _PATTERN_MAPPING: tuple[tuple[re.Pattern[str], PathMapping], ...] = (
             conversion=Conversion.K_TO_C,
             expected_units=("K",),
             tolerance=0.2,
+        ),
+    ),
+    (
+        re.compile(
+            r"environment\.inside(\.[^.]+)?\.(temperature|dewPoint|dewPointTemperature|heatIndexTemperature)"
+        ),
+        PathMapping(
+            display_name=None,
+            unit=UnitOfTemperature.CELSIUS,
+            device_class=SensorDeviceClass.TEMPERATURE,
+            state_class=SensorStateClass.MEASUREMENT,
+            conversion=Conversion.K_TO_C,
+            expected_units=("K",),
+            tolerance=0.2,
+        ),
+    ),
+    (
+        re.compile(r"environment\.inside(\.[^.]+)?\.pressure"),
+        PathMapping(
+            display_name=None,
+            unit=UnitOfPressure.HPA,
+            device_class=SensorDeviceClass.ATMOSPHERIC_PRESSURE,
+            state_class=SensorStateClass.MEASUREMENT,
+            conversion=Conversion.PA_TO_HPA,
+            expected_units=("Pa",),
+            tolerance=0.5,
+        ),
+    ),
+    (
+        re.compile(r"environment\.inside(\.[^.]+)?\.relativeHumidity"),
+        PathMapping(
+            display_name=None,
+            unit=PERCENTAGE,
+            device_class=SensorDeviceClass.HUMIDITY,
+            state_class=SensorStateClass.MEASUREMENT,
+            conversion=Conversion.RATIO_TO_PERCENT,
+            expected_units=("ratio",),
+            tolerance=0.5,
         ),
     ),
 )
