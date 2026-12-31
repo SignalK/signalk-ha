@@ -37,7 +37,7 @@ from .const import (
 )
 from .coordinator import SignalKCoordinator, SignalKDiscoveryCoordinator
 from .device_info import build_device_info
-from .discovery import DiscoveredEntity, convert_value
+from .discovery import DiscoveredEntity, convert_value, display_precision_for_unit
 from .entity_utils import build_object_id, entity_id_prefix_for_entry, path_from_unique_id
 from .mapping import Conversion, is_temperature_path, lookup_mapping, state_class_for_unit
 from .policy import default_policy_from_entry, path_policies_from_entry, resolve_effective_policy
@@ -206,6 +206,14 @@ def _registry_sensor_specs(hass: HomeAssistant, entry: ConfigEntry) -> list[Disc
             state_class = _state_class_from_registry(registry_entry) or state_class_for_unit(
                 path, unit
             )
+        if mapping and mapping.suggested_display_precision is not None:
+            precision = mapping.suggested_display_precision
+        elif unit:
+            # There is no value to look at yet, but a unit already makes Home Assistant
+            # treat the sensor as numeric. Text sensors must not get a precision.
+            precision = display_precision_for_unit(path, device_class, conversion, unit)
+        else:
+            precision = None
         specs.append(
             DiscoveredEntity(
                 path=path,
@@ -220,9 +228,7 @@ def _registry_sensor_specs(hass: HomeAssistant, entry: ConfigEntry) -> list[Disc
                 tolerance=effective.tolerance,
                 min_update_seconds=effective.min_update_seconds,
                 period_ms=effective.period_ms,
-                suggested_display_precision=(
-                    mapping.suggested_display_precision if mapping else None
-                ),
+                suggested_display_precision=precision,
             )
         )
     return specs
