@@ -10,7 +10,6 @@ from enum import Enum
 from typing import Any
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
-import async_timeout
 from aiohttp import ClientSession
 from homeassistant.util import dt as dt_util
 
@@ -131,7 +130,7 @@ async def async_create_access_request(
 
     ssl_context = build_ssl_param(verify_ssl)
     location = None
-    async with async_timeout.timeout(10):
+    async with asyncio.timeout(10):
         async with session.post(url, ssl=ssl_context, json=payload) as resp:
             if resp.status in (401, 403):
                 raise AuthRequired("Access requests require authentication")
@@ -191,7 +190,7 @@ async def async_fetch_access_request(
 ) -> dict[str, Any]:
     url = request.status_url or _access_request_status_url(base_url, request.request_id)
     ssl_context = build_ssl_param(verify_ssl)
-    async with async_timeout.timeout(10):
+    async with asyncio.timeout(10):
         async with session.get(url, ssl=ssl_context) as resp:
             if resp.status in (401, 403):
                 raise AuthRequired("Access request status requires authentication")

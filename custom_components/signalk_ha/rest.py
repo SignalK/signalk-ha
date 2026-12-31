@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
-import async_timeout
 from aiohttp import ClientSession
 
 from .auth import AuthRequired, build_auth_headers, build_ssl_param
@@ -54,7 +54,7 @@ async def async_fetch_discovery(
     ssl_context = build_ssl_param(verify_ssl)
 
     # The discovery document is the source of truth for REST/WS endpoints.
-    async with async_timeout.timeout(5):
+    async with asyncio.timeout(5):
         async with session.get(url, ssl=ssl_context) as resp:
             if resp.status in (401, 403):
                 raise AuthRequired("Authentication required")
@@ -189,7 +189,7 @@ async def async_fetch_vessel_self(
     headers = build_auth_headers(token)
 
     # Keep REST discovery snappy to avoid blocking HA startup on slow servers.
-    async with async_timeout.timeout(5):
+    async with asyncio.timeout(5):
         async with session.get(url, ssl=ssl_context, headers=headers) as resp:
             if resp.status in (401, 403):
                 raise AuthRequired("Authentication required")
