@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.selector import TextSelector
 
 from custom_components.signalk_ha.auth import (
     AccessRequestInfo,
@@ -65,6 +66,15 @@ NOTIFICATION_STEP_INPUT = {
 }
 
 
+def _multiline_suggestions(schema) -> dict[str, str]:
+    """Suggested values of the fields that render as multi-line text inputs."""
+    return {
+        marker.schema: marker.description["suggested_value"]
+        for marker, field in schema.schema.items()
+        if isinstance(field, TextSelector) and field.config["multiline"]
+    }
+
+
 async def test_config_flow_creates_entry(hass, enable_custom_integrations) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert result["type"] == FlowResultType.FORM
@@ -96,9 +106,13 @@ async def test_config_flow_creates_entry(hass, enable_custom_integrations) -> No
 
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "notifications"
+    assert _multiline_suggestions(result["data_schema"]) == {
+        CONF_NOTIFICATION_PATHS: "notifications.*",
+        CONF_NOTIFICATION_IGNORE_PREFIXES: "notifications.security.",
+    }
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], NOTIFICATION_STEP_INPUT
+        result["flow_id"], {CONF_ENABLE_NOTIFICATIONS: True}
     )
 
     assert result["type"] == FlowResultType.CREATE_ENTRY
@@ -107,6 +121,9 @@ async def test_config_flow_creates_entry(hass, enable_custom_integrations) -> No
     assert result["data"][CONF_GROUPS] == list(DEFAULT_GROUPS)
     assert result["data"][CONF_SERVER_ID] == "signalk-server-node"
     assert result["data"][CONF_SERVER_VERSION] == "2.19.0"
+    # Submitting without the text fields is what the UI does when they were emptied.
+    assert result["options"][CONF_NOTIFICATION_PATHS] == []
+    assert result["options"][CONF_NOTIFICATION_IGNORE_PREFIXES] == []
 
 
 async def test_config_flow_entity_id_prefix_is_normalized(hass, enable_custom_integrations) -> None:
@@ -1729,10 +1746,67 @@ async def test_options_flow_defaults_for_path_policy_fields(
     assert result["type"] == FlowResultType.FORM
 
     schema = result["data_schema"]
-    fields = {key.schema: key.default() for key in schema.schema}
-    assert fields[CONF_DEFAULT_PERIOD_MS] == DEFAULT_PERIOD_MS
-    assert fields[CONF_DEFAULT_MIN_UPDATE_SECONDS] == DEFAULT_MIN_UPDATE_SECONDS
-    assert fields[CONF_PATH_POLICIES] == ""
+    markers = {key.schema: key for key in schema.schema}
+    assert markers[CONF_DEFAULT_PERIOD_MS].default() == DEFAULT_PERIOD_MS
+    assert markers[CONF_DEFAULT_MIN_UPDATE_SECONDS].default() == DEFAULT_MIN_UPDATE_SECONDS
+    assert markers[CONF_PATH_POLICIES].description == {"suggested_value": ""}
+
+
+_TEXT_OPTIONS = {
+    CONF_NOTIFICATION_PATHS: [
+        "notifications.navigation.anchor",
+        "notifications.mob",
+    ],
+    CONF_NOTIFICATION_IGNORE_PREFIXES: ["notifications.security.", "notifications.server."],
+    CONF_PATH_POLICIES: {
+        "environment.wind.speedTrue": {"period_ms": 1000, "tolerance": 0.2},
+        "navigation.speedOverGround": {"min_update_seconds": 2.0},
+    },
+}
+
+_REQUIRED_OPTIONS_INPUT = {
+    CONF_REFRESH_INTERVAL_HOURS: 24,
+    CONF_ENABLE_NOTIFICATIONS: True,
+    CONF_GROUPS: list(DEFAULT_GROUPS),
+    CONF_DEFAULT_PERIOD_MS: DEFAULT_PERIOD_MS,
+    CONF_DEFAULT_MIN_UPDATE_SECONDS: DEFAULT_MIN_UPDATE_SECONDS,
+}
+
+
+async def _open_options_with_text_values(hass):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options=_TEXT_OPTIONS)
+    entry.add_to_hass(hass)
+    return entry, await hass.config_entries.options.async_init(entry.entry_id)
+
+
+async def test_options_flow_text_fields_are_multiline_and_round_trip(
+    hass, enable_custom_integrations
+) -> None:
+    entry, result = await _open_options_with_text_values(hass)
+
+    suggestions = _multiline_suggestions(result["data_schema"])
+    assert suggestions.keys() == _TEXT_OPTIONS.keys()
+    assert all("\n" in text for text in suggestions.values())
+
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {**_REQUIRED_OPTIONS_INPUT, **suggestions}
+    )
+
+    assert {key: entry.options[key] for key in _TEXT_OPTIONS} == _TEXT_OPTIONS
+
+
+async def test_options_flow_cleared_text_fields_are_saved_empty(
+    hass, enable_custom_integrations
+) -> None:
+    entry, result = await _open_options_with_text_values(hass)
+
+    await hass.config_entries.options.async_configure(result["flow_id"], _REQUIRED_OPTIONS_INPUT)
+
+    assert entry.options[CONF_NOTIFICATION_PATHS] == []
+    assert entry.options[CONF_NOTIFICATION_IGNORE_PREFIXES] == []
+    assert entry.options[CONF_PATH_POLICIES] == {}
 
 
 async def test_auth_form_falls_back_to_access_url(hass) -> None:
