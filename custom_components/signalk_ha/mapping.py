@@ -25,7 +25,6 @@ from homeassistant.const import (
 # string so the integration works across a wider range of HA versions.
 _NMI = "nmi"
 
-DEVICE_CLASS_ANGLE = getattr(SensorDeviceClass, "ANGLE", None)
 DEVICE_CLASS_DEPTH = getattr(SensorDeviceClass, "DEPTH", None)
 
 
@@ -176,7 +175,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     "navigation.courseOverGroundTrue": PathMapping(
         display_name="COG",
         unit=DEGREE,
-        device_class=DEVICE_CLASS_ANGLE,
+        device_class=None,
         state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
@@ -185,7 +184,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     "navigation.courseOverGroundMagnetic": PathMapping(
         display_name="COG Magnetic",
         unit=DEGREE,
-        device_class=DEVICE_CLASS_ANGLE,
+        device_class=None,
         state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
@@ -194,7 +193,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     "navigation.headingTrue": PathMapping(
         display_name="HDT",
         unit=DEGREE,
-        device_class=DEVICE_CLASS_ANGLE,
+        device_class=None,
         state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
@@ -203,7 +202,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     "navigation.headingMagnetic": PathMapping(
         display_name="HDM",
         unit=DEGREE,
-        device_class=DEVICE_CLASS_ANGLE,
+        device_class=None,
         state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
@@ -266,7 +265,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     "environment.wind.angleApparent": PathMapping(
         display_name="AWA",
         unit=DEGREE,
-        device_class=DEVICE_CLASS_ANGLE,
+        device_class=None,
         state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
@@ -275,7 +274,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     "environment.wind.angleTrueWater": PathMapping(
         display_name="TWA",
         unit=DEGREE,
-        device_class=DEVICE_CLASS_ANGLE,
+        device_class=None,
         state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
@@ -284,7 +283,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     "environment.wind.angleTrueGround": PathMapping(
         display_name="TWA Ground",
         unit=DEGREE,
-        device_class=DEVICE_CLASS_ANGLE,
+        device_class=None,
         state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
@@ -293,7 +292,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     "environment.wind.directionTrue": PathMapping(
         display_name="GWD",
         unit=DEGREE,
-        device_class=DEVICE_CLASS_ANGLE,
+        device_class=None,
         state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
@@ -302,7 +301,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     "environment.wind.directionMagnetic": PathMapping(
         display_name="GWD Magnetic",
         unit=DEGREE,
-        device_class=DEVICE_CLASS_ANGLE,
+        device_class=None,
         state_class=_CIRCULAR,
         conversion=Conversion.RAD_TO_DEG,
         expected_units=("rad",),
