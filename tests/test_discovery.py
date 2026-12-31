@@ -3,6 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from homeassistant.components.sensor import SensorStateClass
 
 from custom_components.signalk_ha.const import (
@@ -13,6 +14,7 @@ from custom_components.signalk_ha.discovery import (
     _disambiguated_name,
     _humanize_segment,
     _prefix_parts_for_path,
+    _suggested_display_precision,
     apply_entry_policies,
     convert_value,
     discover_entities,
@@ -190,7 +192,7 @@ def test_discovery_uses_marine_abbreviations_for_known_paths() -> None:
 def test_discovery_sets_default_precision_for_speed_and_angle() -> None:
     data = {
         "navigation": {
-            "rateOfTurn": {"value": 0.123, "meta": {"units": "rad"}},
+            "rateOfTurn": {"value": 0.123, "meta": {"units": "rad/s"}},
             "speedThroughWater": {"value": 3.3, "meta": {"units": "m/s"}},
         },
         "environment": {
@@ -205,9 +207,47 @@ def test_discovery_sets_default_precision_for_speed_and_angle() -> None:
     units = {entity.path: entity.unit for entity in result.entities}
 
     assert precisions["navigation.speedThroughWater"] == 1
-    assert precisions["navigation.rateOfTurn"] == 0
+    assert precisions["navigation.rateOfTurn"] is None
     assert precisions["environment.current.setMagnetic"] == 0
     assert units["environment.current.setMagnetic"] == "°"
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "meta_units", "expected"),
+    [
+        ("environment.depth.belowKeel", 1.94, "m", 2),
+        ("navigation.anchor.currentRadius", 27.400000000000002, "m", 2),
+        ("navigation.log", 185200.0, "m", 2),
+        ("environment.inside.temperature", 304.55, "K", 1),
+        ("environment.inside.pressure", 101756, "Pa", 1),
+        ("electrical.batteries.0.voltage", 13.22, "V", 2),
+        ("electrical.batteries.0.current", 10.3, "A", 2),
+        ("electrical.displays.helm1.brightness", 0.65, "ratio", 2),
+        ("environment.inside.relativeHumidity", 0.634, "ratio", 0),
+        ("tanks.fuel.0.currentLevel", 0.4, "ratio", 0),
+        ("steering.rudderAngle", 0.05, "rad", 0),
+        ("navigation.headingTrue", 2.3, "rad", 0),
+        ("navigation.gnss.horizontalDilution", 0.9, None, None),
+    ],
+)
+def test_discovery_precision_follows_the_reported_unit(
+    path: str, value: float, meta_units: str | None, expected: int | None
+) -> None:
+    node: dict = {"value": value}
+    if meta_units:
+        node["meta"] = {"units": meta_units}
+    scope, *segments = path.split(".")
+    for segment in reversed(segments):
+        node = {segment: node}
+
+    result = discover_entities({scope: node}, scopes=(scope,))
+    entity = next(spec for spec in result.entities if spec.path == path)
+
+    assert entity.suggested_display_precision == expected
+
+
+def test_discovery_precision_for_plain_degree_unit() -> None:
+    assert _suggested_display_precision("some.bearing", 12.3, None, None, "°") == 0
 
 
 def test_discovery_destination_common_name_is_plain_text_sensor() -> None:

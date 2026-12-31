@@ -5,6 +5,7 @@
 ### Bug Fixes
 
 - Keep the `last_seen` attribute out of the recorder. It changed on every update, so each recorded state stored its own copy of all attributes and the database grew quickly. The attribute is still available on the live entities. Rows recorded earlier disappear with the normal recorder purge.
+- Stop rounding most numeric sensors to whole numbers. A depth of 1.94 m was shown as 2 m and a temperature of 21.7 °C as 22 °C. Only the display was affected, not the recorded values. Angles, percentages, power and durations are still shown without decimals.
 
 ## 4.0.0
 

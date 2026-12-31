@@ -74,6 +74,25 @@ _ICON_SUFFIXES: tuple[tuple[str, str], ...] = (
     (".timeRemaining", "mdi:timer-outline"),
 )
 
+# Decimals to show per reported unit, keyed in lowercase. Conversions and derived values
+# carry floating point noise (304.55 K is 31.399999999999977 °C), and without a suggested
+# precision Home Assistant shows all of it for sensors that have no device class. Units
+# not listed get no suggestion, because no single precision suits them.
+_UNIT_PRECISION: dict[str, int] = {
+    "°c": 1,
+    "hpa": 1,
+    "m": 2,
+    "nmi": 2,
+    "m3": 3,
+    "v": 2,
+    "a": 2,
+    "hz": 2,
+    "ratio": 2,
+    "w": 0,
+    "%": 0,
+    "s": 0,
+}
+
 
 @dataclass(frozen=True)
 class MetadataConflict:
@@ -472,10 +491,11 @@ def _suggested_display_precision(
     if "speed" in leaf:
         return 1
 
-    if device_class == getattr(SensorDeviceClass, "ANGLE", None):
-        return 0
     if conversion == Conversion.RAD_TO_DEG:
         return 0
+    # Before the degree check below, which would otherwise also catch "°C".
+    if unit_norm in _UNIT_PRECISION:
+        return _UNIT_PRECISION[unit_norm]
     if unit_norm.startswith("°") or unit_norm in {"deg", "degt", "degm"}:
         return 0
     return None
