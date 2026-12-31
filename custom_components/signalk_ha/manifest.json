@@ -9,6 +9,6 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/SignalK/signalk-ha/issues",
   "requirements": [],
-  "version": "3.0.1",
+  "version": "4.0.0",
   "zeroconf": ["_signalk-http._tcp.local.", "_signalk-https._tcp.local."]
 }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.0.0
+
+### Breaking Changes
+
+- `signalk_ha.set_path_policy` and `signalk_ha.clear_path_policy` are limited to administrators. Both change the integration options and reload the entry, which any signed-in user could do before. Automations and scripts that run without a user are not affected.
+- Sensors for `communication.phoneNumber`, `communication.satPhoneNumber`, `communication.email`, `communication.emailHf`, `communication.skipperName` and `communication.crewNames` are no longer created, and existing ones are removed on upgrade. Their states were recorded and visible to every Home Assistant user. Values already recorded stay until the recorder purges them; run the `recorder.purge_entities` action for those entity ids to remove them sooner. The history websocket command refuses these paths as well. Call signs are still available.
+
+### Bug Fixes
+
+- Diagnostics no longer identify the vessel. The vessel id (usually the MMSI), the vessel name and the value and message of the last notification are redacted, along with the ids of other vessels in its path, and server addresses are removed from the error texts.
+- Notification paths, ignored notification prefixes and path policy overrides are multi-line fields in the setup and options dialogs. They were single-line inputs: a second line could not be entered, and saving a value with several lines could run them together.
+- Emptying one of these fields saves it empty. The previous value came back before, so event entities could not be switched off by clearing the notification paths, and the last path policy could not be removed in the options.
+
 ## 3.0.1
 
 ### Bug Fixes
