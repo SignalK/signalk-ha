@@ -4,5 +4,5 @@
 # and its fixture scoping has broken the conftest loop policy before. 0.13.316 is the
 # newest release that supports Python 3.13, which CI runs.
 pytest-homeassistant-custom-component==0.13.316
-black==26.10.1
-ruff==0.17.6
+black==26.12.0
+ruff==0.17.8
