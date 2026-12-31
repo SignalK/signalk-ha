@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      linters:
+        patterns: ["black", "ruff"]
+    ignore:
+      # Pins the whole Home Assistant test stack and is tied to CI's Python
+      # version, so bump both together by hand.
+      - dependency-name: pytest-homeassistant-custom-component
