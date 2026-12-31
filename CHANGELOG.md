@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bug Fixes
+
+- Keep the `last_seen` attribute out of the recorder. It changed on every update, so each recorded state stored its own copy of all attributes and the database grew quickly. The attribute is still available on the live entities. Rows recorded earlier disappear with the normal recorder purge.
+
 ## 4.0.0
 
 ### Breaking Changes

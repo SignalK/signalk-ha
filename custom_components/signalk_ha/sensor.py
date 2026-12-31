@@ -404,6 +404,10 @@ class SignalKBaseSensor(CoordinatorEntity, SensorEntity):
 
 class SignalKSensor(SignalKBaseSensor):
     _attr_entity_registry_enabled_default = False
+    # The recorder shares one attributes row between states with identical attributes.
+    # last_seen differs on every write and would defeat that. source stays recorded: it
+    # has few distinct values and tells which device a historic value came from.
+    _unrecorded_attributes = frozenset({"last_seen"})
 
     def __init__(
         self,

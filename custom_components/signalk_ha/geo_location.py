@@ -75,6 +75,9 @@ class SignalKPositionGeolocation(CoordinatorEntity, GeolocationEvent):
     _attr_entity_registry_enabled_default = False
     _attr_source = "Signal K"
     _attr_has_entity_name = True
+    # last_seen differs on every write, so recording it would store a new attributes row
+    # for each refresh even while the vessel is not moving.
+    _unrecorded_attributes = frozenset({"last_seen"})
 
     def __init__(
         self,
