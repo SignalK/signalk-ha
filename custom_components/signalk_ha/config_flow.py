@@ -15,6 +15,7 @@ from aiohttp import ClientConnectorError, ClientError
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig
 
 try:  # ClientConnectorDNSError was added in aiohttp 3.10.
     from aiohttp import ClientConnectorDNSError
@@ -88,6 +89,9 @@ from .rest import (
     rewrite_discovery_origin,
 )
 from .schema import SCHEMA_GROUPS
+
+# One path or policy per line; a plain string field renders a single-line input.
+_MULTILINE_TEXT = TextSelector(TextSelectorConfig(multiline=True))
 
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -482,9 +486,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     user_input.get(CONF_NOTIFICATION_PATHS)
                 ),
                 CONF_NOTIFICATION_IGNORE_PREFIXES: normalize_notification_prefixes(
-                    user_input.get(
-                        CONF_NOTIFICATION_IGNORE_PREFIXES, DEFAULT_NOTIFICATION_IGNORE_PREFIXES
-                    )
+                    user_input.get(CONF_NOTIFICATION_IGNORE_PREFIXES)
                 ),
             }
             return await self._async_finish_setup(
@@ -513,14 +515,18 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional(
                     CONF_ENABLE_NOTIFICATIONS, default=DEFAULT_ENABLE_NOTIFICATIONS
                 ): cv.boolean,
+                # A suggested value prefills the field but, unlike a default, does not come
+                # back when the user empties it.
                 vol.Optional(
                     CONF_NOTIFICATION_PATHS,
-                    default=paths_to_text(DEFAULT_NOTIFICATION_PATHS),
-                ): cv.string,
+                    description={"suggested_value": paths_to_text(DEFAULT_NOTIFICATION_PATHS)},
+                ): _MULTILINE_TEXT,
                 vol.Optional(
                     CONF_NOTIFICATION_IGNORE_PREFIXES,
-                    default=paths_to_text(DEFAULT_NOTIFICATION_IGNORE_PREFIXES),
-                ): cv.string,
+                    description={
+                        "suggested_value": paths_to_text(DEFAULT_NOTIFICATION_IGNORE_PREFIXES)
+                    },
+                ): _MULTILINE_TEXT,
             }
         )
         return self.async_show_form(step_id="notifications", data_schema=schema)
@@ -745,9 +751,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 user_input.get(CONF_NOTIFICATION_PATHS)
             )
             notification_prefixes = normalize_notification_prefixes(
-                user_input.get(
-                    CONF_NOTIFICATION_IGNORE_PREFIXES, DEFAULT_NOTIFICATION_IGNORE_PREFIXES
-                )
+                user_input.get(CONF_NOTIFICATION_IGNORE_PREFIXES)
             )
             path_policies = parse_path_policies_text(user_input.get(CONF_PATH_POLICIES))
             return self.async_create_entry(
@@ -806,11 +810,13 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     CONF_ENABLE_NOTIFICATIONS, default=current_notifications_enabled
                 ): cv.boolean,
                 vol.Optional(
-                    CONF_NOTIFICATION_PATHS, default=current_notification_paths
-                ): cv.string,
+                    CONF_NOTIFICATION_PATHS,
+                    description={"suggested_value": current_notification_paths},
+                ): _MULTILINE_TEXT,
                 vol.Optional(
-                    CONF_NOTIFICATION_IGNORE_PREFIXES, default=current_notification_prefixes
-                ): cv.string,
+                    CONF_NOTIFICATION_IGNORE_PREFIXES,
+                    description={"suggested_value": current_notification_prefixes},
+                ): _MULTILINE_TEXT,
                 vol.Optional(CONF_GROUPS, default=current_groups): cv.multi_select(group_options),
                 vol.Optional(CONF_DEFAULT_PERIOD_MS, default=current_default_period_ms): vol.All(
                     vol.Coerce(int), vol.Range(min=1000)
@@ -819,7 +825,10 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     CONF_DEFAULT_MIN_UPDATE_SECONDS,
                     default=current_default_min_update_seconds,
                 ): vol.All(vol.Coerce(float), vol.Range(min=0.5)),
-                vol.Optional(CONF_PATH_POLICIES, default=current_path_policies): cv.string,
+                vol.Optional(
+                    CONF_PATH_POLICIES,
+                    description={"suggested_value": current_path_policies},
+                ): _MULTILINE_TEXT,
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

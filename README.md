@@ -51,6 +51,7 @@ If you prefer to install manually:
 | Discovery refresh interval (hours) | How often REST discovery refreshes entity metadata. | 24 |
 | Enable notifications | Subscribe to all `notifications.*` updates and publish them on the HA event bus. | On |
 | Notification paths | Paths to create event entities for (one per line, empty to disable). Use `notifications.*` to expose all. | `notifications.*` |
+| Notification prefixes to ignore | Notification path prefixes that get no event entity (one per line). | `notifications.security.` |
 | Default subscription period (ms) | Default Signal K subscription keepalive period for discovered sensor paths. | 5000 |
 | Default minimum update interval (seconds) | Default minimum time between Home Assistant state writes for sensors. | 5.0 |
 | Path policy overrides | Optional per-path overrides, one per line: `path, period_ms=..., min_update_seconds=..., tolerance=...`. | Empty |
