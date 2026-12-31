@@ -115,7 +115,7 @@ navigation.headingTrue, tolerance=0.5
 
 ### Tuning path policies via service
 
-You can also set or update a single path policy from Developer Tools without editing the options text manually. The service persists the change to options and reloads the integration automatically.
+You can also set or update a single path policy from Developer Tools without editing the options text manually. The service persists the change to options and reloads the integration automatically. Both actions are limited to administrators. Automations and scripts that run without a user are not affected.
 
 Open Developer Tools > Actions, select `signalk_ha.set_path_policy`, and fill in the fields:
 

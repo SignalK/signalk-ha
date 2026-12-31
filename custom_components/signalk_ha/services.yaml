@@ -4,6 +4,7 @@ set_path_policy:
     Configure per-path subscription and update policy for a Signal K config entry.
     This is an advanced service for tuning update cadence and recorder churn.
     Values are persisted to integration options and the entry is reloaded automatically.
+    Requires an administrator when called by a user.
   fields:
     entry_id:
       name: Config entry ID
@@ -65,7 +66,8 @@ clear_path_policy:
   description: >
     Remove a per-path policy override for a Signal K config entry. The path
     falls back to the configured global defaults. The change is persisted to
-    integration options and the entry is reloaded automatically.
+    integration options and the entry is reloaded automatically. Requires an
+    administrator when called by a user.
   fields:
     entry_id:
       name: Config entry ID

@@ -12,6 +12,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
 from .auth import SignalKAuthManager
@@ -212,13 +213,17 @@ def _async_register_services(hass: HomeAssistant) -> None:
         merged = remove_path_policy(existing, path=call.data["path"])
         _async_apply_path_policies(hass, entry, merged)
 
-    hass.services.async_register(
+    # Both services rewrite the entry options and reload the entry, so they are limited to
+    # administrators. Calls without a user (automations) are still allowed.
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_SET_PATH_POLICY,
         _async_set_path_policy,
         schema=_SET_PATH_POLICY_SCHEMA,
     )
-    hass.services.async_register(
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_CLEAR_PATH_POLICY,
         _async_clear_path_policy,
