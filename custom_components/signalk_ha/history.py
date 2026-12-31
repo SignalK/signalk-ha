@@ -8,12 +8,12 @@ access token server side and works wherever the Home Assistant frontend works
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
-import async_timeout
 from aiohttp import ClientSession
 
 from .auth import AuthRequired, build_auth_headers, build_ssl_param
@@ -86,7 +86,7 @@ async def async_fetch_history(
     resolution: int | None,
 ) -> dict[str, Any]:
     url = build_history_url(base_url, paths, start, end, resolution)
-    async with async_timeout.timeout(HISTORY_TIMEOUT_SECONDS):
+    async with asyncio.timeout(HISTORY_TIMEOUT_SECONDS):
         async with session.get(
             url, ssl=build_ssl_param(verify_ssl), headers=build_auth_headers(token)
         ) as resp:
@@ -106,7 +106,7 @@ async def async_fetch_anchor(
 ) -> dict[str, Any]:
     """Return the navigation.anchor subtree, or an empty dict when none is published."""
     url = build_anchor_url(base_url)
-    async with async_timeout.timeout(ANCHOR_TIMEOUT_SECONDS):
+    async with asyncio.timeout(ANCHOR_TIMEOUT_SECONDS):
         async with session.get(
             url, ssl=build_ssl_param(verify_ssl), headers=build_auth_headers(token)
         ) as resp:
