@@ -57,6 +57,7 @@ class PathMapping:
     tolerance: float | None = None
     min_update_seconds: float | None = None
     period_ms: int | None = None
+    suggested_display_precision: int | None = None
 
 
 # Units the integration has settled on, as Home Assistant reports them. The check runs
@@ -395,7 +396,9 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
 # Paths whose instance id is free text, so they cannot be listed in _EXACT_MAPPING. Both
 # levels are defined by the schema as "1 = 100%". Keeping them here rather than in the
 # suffix conversions means discovery and the registry restore share one rule, and
-# entities created as `ratio` by earlier releases pick it up at startup.
+# entities created as `ratio` by earlier releases pick it up at startup. The precision is
+# part of the mapping so it also applies when the value is null at discovery; without it
+# a computed ratio such as 0.83333 shows all its decimals.
 _PATTERN_MAPPING: tuple[tuple[re.Pattern[str], PathMapping], ...] = (
     (
         re.compile(r"electrical\.batteries\.[^.]+\.capacity\.stateOfCharge"),
@@ -407,6 +410,7 @@ _PATTERN_MAPPING: tuple[tuple[re.Pattern[str], PathMapping], ...] = (
             conversion=Conversion.RATIO_TO_PERCENT,
             expected_units=("ratio",),
             tolerance=0.5,
+            suggested_display_precision=1,
         ),
     ),
     (
@@ -420,6 +424,7 @@ _PATTERN_MAPPING: tuple[tuple[re.Pattern[str], PathMapping], ...] = (
             conversion=Conversion.RATIO_TO_PERCENT,
             expected_units=("ratio",),
             tolerance=0.5,
+            suggested_display_precision=1,
         ),
     ),
 )

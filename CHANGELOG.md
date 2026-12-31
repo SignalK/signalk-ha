@@ -5,7 +5,7 @@
 ### Breaking Changes
 
 - `environment.outside.humidity` reports `%` (0-100) instead of the raw Signal K `ratio` (0-1), as `environment.outside.relativeHumidity` already does. Automations, templates and dashboards that use the ratio need updating, and so does a path policy tolerance set for this path, which now counts in percentage points.
-- Battery `capacity.stateOfCharge` and `capacity.stateOfHealth` report `%` (0-100) instead of the raw Signal K `ratio` (0-1). Automations, templates and dashboards that use the ratio need updating.
+- Battery `capacity.stateOfCharge` and `capacity.stateOfHealth` report `%` (0-100) instead of the raw Signal K `ratio` (0-1). Automations, templates and dashboards that use the ratio need updating. Path policy `tolerance` overrides for these paths now apply to the percent value: multiply them by 100 (`0.02` becomes `2`).
 
 ### Bug Fixes
 
@@ -13,7 +13,7 @@
 - Stop rounding most numeric sensors to whole numbers. A depth of 1.94 m was shown as 2 m and a temperature of 21.7 °C as 22 °C. Only the display was affected, not the recorded values. Angles, percentages, power and durations are still shown without decimals.
 - Set device classes for depth (DBT, DBS, DBK and transducer to keel), water and outside temperature, outside pressure and outside humidity, so Home Assistant can convert depth, temperature and pressure. With US units, new entities show ft, °F and inHg. Existing entities, including ones that are still disabled, keep their unit; change it in the entity settings. These sensors now use Home Assistant's icon for their device class.
 - Record long-term statistics for outside humidity.
-- Give battery state of charge the `battery` device class, and record long-term statistics for state of charge and state of health.
+- Give battery state of charge the `battery` device class, and record long-term statistics for state of charge and state of health. Both are shown with one decimal.
 
 ## 4.0.0
 
