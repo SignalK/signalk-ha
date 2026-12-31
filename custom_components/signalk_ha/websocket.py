@@ -14,7 +14,8 @@ exactly one Signal K entry is loaded.
 
 Access: any authenticated Home Assistant user may call these, like other read
 commands, so dashboards work for non-admin crew. That exposes every path the
-Signal K history provider records, not only paths with enabled entities.
+Signal K history provider records, not only paths with enabled entities, except
+the private contact paths.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ from .history import (
     async_fetch_anchor,
     async_fetch_history,
 )
+from .privacy import is_private_path
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,7 +57,19 @@ ERR_TOO_LARGE = "too_large"
 
 # History API path expressions, optionally with an aggregate method.
 # Example: "navigation.position", "electrical.batteries.house-bank.voltage:average"
-_HISTORY_PATH = vol.Match(r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*(:[a-z_]+)?$")
+# Ends in \Z because $ also accepts a trailing newline, which the server strips again; the
+# private path check below would then miss "communication.phoneNumber\n".
+_HISTORY_PATH = vol.Match(r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*(:[a-z_]+)?\Z")
+
+
+def _public_history_path(value: str) -> str:
+    # The history provider would return any recorded path; keep contact details out.
+    # Older servers drop "-" and "_" before the lookup, so "phone-Number" reads "phoneNumber".
+    path = value.partition(":")[0].replace("-", "").replace("_", "")
+    if is_private_path(path):
+        raise vol.Invalid("path is not available")
+    return value
+
 
 _TARGET_SCHEMA = {
     vol.Exclusive("entry_id", "target"): cv.string,
@@ -80,7 +94,9 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     {
         vol.Required("type"): WS_TYPE_HISTORY_VALUES,
         **_TARGET_SCHEMA,
-        vol.Required("paths"): vol.All(cv.ensure_list, vol.Length(min=1), [_HISTORY_PATH]),
+        vol.Required("paths"): vol.All(
+            cv.ensure_list, vol.Length(min=1), [vol.All(_HISTORY_PATH, _public_history_path)]
+        ),
         vol.Required("from"): cv.datetime,
         vol.Optional("to"): cv.datetime,
         vol.Optional("resolution"): vol.All(vol.Coerce(int), vol.Range(min=1)),

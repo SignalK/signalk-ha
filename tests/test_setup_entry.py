@@ -166,6 +166,50 @@ async def test_setup_entry_uses_registry_defaults_when_discovery_missing(hass) -
     assert periods["navigation.speedOverGround"] == DEFAULT_PERIOD_MS
 
 
+async def test_setup_entry_drops_private_entities_when_discovery_missing(hass) -> None:
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+
+    registry = er.async_get(hass)
+    phone, speed = (
+        registry.async_get_or_create(
+            "sensor", DOMAIN, f"signalk:{entry.entry_id}:{path}", config_entry=entry
+        ).entity_id
+        for path in ("communication.phoneNumber", "navigation.speedOverGround")
+    )
+
+    async def _refresh(self):
+        self.last_update_success = False
+        self.data = None
+
+    with (
+        patch(
+            "custom_components.signalk_ha.__init__.SignalKDiscoveryCoordinator.async_config_entry_first_refresh",
+            new=_refresh,
+        ),
+        patch(
+            "custom_components.signalk_ha.async_get_clientsession",
+            return_value=AsyncMock(),
+        ),
+        patch(
+            "custom_components.signalk_ha.__init__.SignalKCoordinator.async_start",
+            new=AsyncMock(),
+        ),
+        patch.object(hass.config_entries, "async_forward_entry_setups", new=AsyncMock()),
+        patch(
+            "custom_components.signalk_ha.__init__.SignalKCoordinator.async_update_paths",
+            new=AsyncMock(),
+        ) as update_paths,
+    ):
+        assert await async_setup_entry(hass, entry) is True
+
+    assert registry.async_get(phone) is None
+    assert registry.async_get(speed) is not None
+    update_paths.assert_called_once()
+    paths, _ = update_paths.call_args.args
+    assert paths == ["navigation.speedOverGround", SK_PATH_NOTIFICATIONS]
+
+
 async def test_unload_entry_stops_runtime(hass) -> None:
     entry = _make_entry()
     entry.add_to_hass(hass)

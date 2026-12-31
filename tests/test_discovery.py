@@ -557,3 +557,21 @@ def test_discovery_navigation_log_converted_to_nautical_miles() -> None:
     trip_log = entities["navigation.trip.log"]
     assert trip_log.conversion == Conversion.M_TO_NM
     assert trip_log.unit == "nmi"
+
+
+def test_discovery_skips_private_contact_paths() -> None:
+    contact_keys = (
+        "phoneNumber",
+        "satPhoneNumber",
+        "email",
+        "emailHf",
+        "skipperName",
+        "crewNames",
+    )
+    communication = {key: {"value": "private"} for key in contact_keys}
+    communication["phoneNumber"]["home"] = {"value": "private"}
+    communication["callsignVhf"] = {"value": "HB1234"}
+
+    result = discover_entities({"communication": communication}, scopes=("communication",))
+
+    assert {entity.path for entity in result.entities} == {"communication.callsignVhf"}

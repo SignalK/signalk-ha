@@ -229,11 +229,12 @@ The whole voyage is loaded once; every `refresh_minutes` the card fetches only t
 
 If no history provider is installed, the card shows a notice instead of the track. History responses are capped at 32 MB; a larger request is refused with a notice to narrow `from` or raise `resolution`.
 
-Any signed-in Home Assistant user can read history through these commands, like other read-only data, so dashboards work for non-admin crew. This includes every path the history provider records, not only paths with enabled entities.
+Any signed-in Home Assistant user can read history through these commands, like other read-only data, so dashboards work for non-admin crew. This includes every path the history provider records, not only paths with enabled entities, except the contact details listed under Privacy.
 
 ## Privacy
 
-- Diagnostics are safe to attach to an issue: server addresses, the vessel id (MMSI), the vessel name and the content of the last notification are redacted.
+- Contact details the Signal K server may hold (`communication.phoneNumber`, `satPhoneNumber`, `email`, `emailHf`, `skipperName`, `crewNames`) never become entities and are not served through the history command, because entity states are recorded and visible to every Home Assistant user. Call signs remain available.
+- Diagnostics are safe to attach to an issue: server addresses, the vessel id (MMSI), the vessel name and the content of the last notification are redacted, as are the ids of other vessels.
 
 ## Troubleshooting
 

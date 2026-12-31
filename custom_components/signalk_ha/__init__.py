@@ -53,6 +53,7 @@ from .policy import (
     path_policies_from_entry,
     remove_path_policy,
 )
+from .privacy import async_remove_private_entities
 from .rest import normalize_base_url, normalize_ws_url
 from .runtime import SignalKRuntimeData
 from .websocket import async_register_websocket_commands
@@ -115,6 +116,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
 
+    # Before the platforms and the subscription refresh: both read the entity registry.
+    async_remove_private_entities(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await _async_update_subscriptions(hass, entry)
     await coordinator.async_start()
