@@ -63,6 +63,9 @@ class SignalKPositionTracker(CoordinatorEntity[SignalKCoordinator], TrackerEntit
     _attr_name = "Position"
     _attr_entity_category = None
     _attr_source_type = SourceType.GPS
+    # last_fix_at differs on every write, so recording it would store a new attributes row
+    # each time, even at anchor. It stays available on the live state.
+    _unrecorded_attributes = frozenset({"last_fix_at"})
 
     def __init__(
         self,

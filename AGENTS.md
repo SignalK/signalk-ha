@@ -40,6 +40,8 @@ Integration `signalk_ha` is in active use with a production-oriented structure:
   - `subscription.py` (build subscribe payloads)
   - `sensor.py` (sensor + health entities)
   - `geo_location.py` (navigation.position)
+  - `device_tracker.py` (own-vessel GPS tracker)
+  - `position.py` (shared position policy, fix ordering and replay protection)
   - `event.py` (notification event entities)
   - `notifications.py` (normalize notification path selection)
   - `diagnostics.py`
@@ -174,7 +176,7 @@ Never create entities for:
 - server/internal/debug branches
 - nodes with meta only and no value
 
-All entities are created as `disabled_by_default`.
+Discovered data entities are created as `disabled_by_default`; the own-vessel GPS tracker starts enabled.
 
 Icons:
 - Set default icons only when no device_class icon applies.
@@ -230,7 +232,7 @@ Once chosen, units must remain stable forever.
 ## Composite Values
 
 Explicit handling:
-- Position -> `geo_location`
+- Position -> `geo_location` + GPS `device_tracker`
 - Wind -> speed sensor + angle sensor
 - Depth -> sensor
 - Heading / COG / SOG -> separate sensors

@@ -100,11 +100,13 @@ def setup_tracker(hass, enable_custom_integrations, monkeypatch):
     return _setup
 
 
-def _send_position(entry, timestamp, position=POSITION, *, flush=True):
+def _send_position(entry, timestamp, position=POSITION, *, source=None, flush=True):
     coordinator = entry.runtime_data.coordinator
     update = {"values": [{"path": SK_PATH_POSITION, "value": position}]}
     if timestamp is not None:
         update["timestamp"] = timestamp.isoformat()
+    if source is not None:
+        update["$source"] = source
     coordinator._handle_message(
         json.dumps({"context": "vessels.self", "updates": [update]}), coordinator.config
     )
@@ -379,3 +381,23 @@ async def test_tracker_missing_fix_and_replay_do_not_advance_last_fix(
     assert hass.states.get(TRACKER_ID).state == STATE_UNAVAILABLE
     coordinator._set_state(ConnectionState.CONNECTED)
     assert "last_fix_at" not in hass.states.get(TRACKER_ID).attributes
+
+
+async def test_reconnects_do_not_publish_cached_positions_of_other_sources(
+    hass, setup_tracker, tracker_clock, monkeypatch
+) -> None:
+    entry = await setup_tracker()
+    receipt_clock = Mock(return_value=dt_util.utcnow())
+    monkeypatch.setattr(dt_util, "utcnow", receipt_clock)
+    entry.runtime_data.coordinator._set_state(ConnectionState.CONNECTED)
+    newest = receipt_clock.return_value
+    _send_position(entry, newest, source="gps.c")
+    published = hass.states.get(TRACKER_ID)
+
+    for _ in range(3):
+        receipt_clock.return_value += timedelta(seconds=60)
+        tracker_clock.return_value += 60
+        for source, age in (("gps.a", 60), ("gps.b", 50)):
+            cached = {"latitude": 1.5, "longitude": 2.5}
+            _send_position(entry, newest - timedelta(minutes=age), cached, source=source)
+        assert hass.states.get(TRACKER_ID) is published

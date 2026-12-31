@@ -26,6 +26,7 @@ from custom_components.signalk_ha.const import (
     SK_PATH_POSITION,
 )
 from custom_components.signalk_ha.coordinator import ConnectionState, SignalKCoordinator
+from custom_components.signalk_ha.device_tracker import SignalKPositionTracker
 from custom_components.signalk_ha.discovery import DiscoveredEntity, DiscoveryResult
 from custom_components.signalk_ha.geo_location import SignalKPositionGeolocation
 from custom_components.signalk_ha.sensor import SignalKSensor
@@ -152,5 +153,34 @@ async def test_position_refresh_at_anchor_shares_one_attribute_row(
     recorded = await _recorded_attributes(hass, geo.entity_id)
     assert len(recorded) == 4
     assert all("last_seen" not in attrs for _, attrs in recorded)
+    assert all(attrs["latitude"] == 47.5 for _, attrs in recorded)
+    assert len({attributes_id for attributes_id, _ in recorded}) == 1
+
+
+async def test_tracker_at_anchor_shares_one_attribute_row(recorder_mock, hass, entry) -> None:
+    # The tracker publishes every new fix, also when the vessel does not move.
+    spec = _spec(SK_PATH_POSITION, "geo_location")
+    position = {"latitude": 47.5, "longitude": 8.6}
+    coordinator = _coordinator(hass, entry)
+    discovery = SimpleNamespace(data=DiscoveryResult(entities=[spec], conflicts=[]))
+    tracker = SignalKPositionTracker(coordinator, discovery, entry)
+    tracker.entity_id = "device_tracker.position"
+    start = dt_util.utcnow()
+    coordinator._position_fixes.update(position, start, start)
+    _receive(coordinator, SK_PATH_POSITION, position, "gps.1", start)
+    await MockEntityPlatform(
+        hass, domain="device_tracker", platform_name=DOMAIN
+    ).async_add_entities([tracker])
+
+    for step in range(1, 4):
+        fix_at = start + timedelta(seconds=step)
+        coordinator._position_fixes.update(position, fix_at, fix_at)
+        tracker.async_write_ha_state()
+        assert hass.states.get(tracker.entity_id).attributes["last_fix_at"] == fix_at.isoformat()
+    await async_wait_recording_done(hass)
+
+    recorded = await _recorded_attributes(hass, tracker.entity_id)
+    assert len(recorded) == 4
+    assert all("last_fix_at" not in attrs for _, attrs in recorded)
     assert all(attrs["latitude"] == 47.5 for _, attrs in recorded)
     assert len({attributes_id for attributes_id, _ in recorded}) == 1

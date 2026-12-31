@@ -679,7 +679,9 @@ class SignalKCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 key="future_position_timestamp",
             )
             fix_at = None
-        self._position_fixes.update(raw, fix_at, received_at)
+        self._position_fixes.update(
+            raw, fix_at, received_at, self._last_source_by_path.get(SK_PATH_POSITION)
+        )
 
     def _schedule_flush(self, immediate: bool = False) -> None:
         if immediate:
