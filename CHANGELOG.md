@@ -16,6 +16,7 @@
 - Give battery state of charge the `battery` device class, and record long-term statistics for state of charge and state of health. Both are shown with one decimal.
 - Set device classes for battery temperature and time remaining, so Home Assistant can convert them. With US units, new battery temperature entities show °F. Time remaining stays in seconds until another unit, such as hours, is chosen in the entity settings.
 - Stop using the `async_timeout` package, which the integration did not declare and recent Home Assistant versions no longer install themselves. Without it the integration could not be loaded.
+- Update depth (DBT, DBS, DBK) when it changes by 0.1 m, no longer only after more than 0.5 m. Smaller changes could stay hidden for up to 5 minutes. This records more states; set a path policy `tolerance` to change it.
 
 ## 4.0.0
 

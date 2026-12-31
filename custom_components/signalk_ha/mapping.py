@@ -208,6 +208,9 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
         expected_units=("rad",),
         tolerance=0.1,
     ),
+    # Changes within the tolerance can stay hidden for minutes, which matters in shallow
+    # water. Sounders often report in steps of 0.1 m; the tolerance is just below that
+    # because 5.1 - 5.0 is slightly less than 0.1 in floating point.
     "environment.depth.belowTransducer": PathMapping(
         display_name="DBT",
         unit=UnitOfLength.METERS,
@@ -215,7 +218,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
         state_class=SensorStateClass.MEASUREMENT,
         conversion=None,
         expected_units=("m",),
-        tolerance=0.5,
+        tolerance=0.09,
     ),
     "environment.depth.belowSurface": PathMapping(
         display_name="DBS",
@@ -224,7 +227,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
         state_class=SensorStateClass.MEASUREMENT,
         conversion=None,
         expected_units=("m",),
-        tolerance=0.5,
+        tolerance=0.09,
     ),
     "environment.depth.belowKeel": PathMapping(
         display_name="DBK",
@@ -233,7 +236,7 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
         state_class=SensorStateClass.MEASUREMENT,
         conversion=None,
         expected_units=("m",),
-        tolerance=0.5,
+        tolerance=0.09,
     ),
     # A fixed installation offset, not a measurement, so it records no statistics.
     "environment.depth.transducerToKeel": PathMapping(
