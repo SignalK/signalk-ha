@@ -80,6 +80,12 @@ statistics for the nine sensors above on setup; new ones start immediately.
 Angles that never wrap (rudder angle, heel, leeway, magnetic variation) are not
 mapped and keep no state class.
 
+## Device Class for Unmapped Paths
+
+Every path converted from Kelvin to `°C` gets the `temperature` device class, so Home
+Assistant can convert it. Other unmapped paths get none: metres may be a depth or the
+distance to a waypoint, and Home Assistant would pick an unsuitable unit for one of them.
+
 ## State Class for Unmapped Paths
 
 Paths with no entry in the exact or pattern mapping get their `state_class` from the

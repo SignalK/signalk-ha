@@ -578,7 +578,7 @@ def test_discovery_icon_defaults() -> None:
             "outside": {"temperature": {"value": 300.0, "meta": {"units": "K"}}},
             "depth": {"belowKeel": {"value": 1.94, "meta": {"units": "m"}}},
         },
-        "propulsion": {"port": {"temperature": {"value": 350.0, "meta": {"units": "K"}}}},
+        "propulsion": {"port": {"temperature": {"value": 350.0}}},
     }
     result = discover_entities(data, scopes=("electrical", "tanks", "environment", "propulsion"))
     icons = {entity.path: entity.icon for entity in result.entities}
@@ -588,6 +588,51 @@ def test_discovery_icon_defaults() -> None:
     # Home Assistant picks the icon for entities with a device class.
     assert icons["environment.outside.temperature"] is None
     assert icons["environment.depth.belowKeel"] is None
+
+
+@pytest.mark.parametrize(
+    ("path", "state_class"),
+    [
+        ("environment.outside.dewPointTemperature", SensorStateClass.MEASUREMENT),
+        ("environment.outside.apparentWindChillTemperature", SensorStateClass.MEASUREMENT),
+        ("propulsion.port.temperature", SensorStateClass.MEASUREMENT),
+        ("propulsion.port.coolantTemperature", SensorStateClass.MEASUREMENT),
+        ("tanks.fuel.0.temperature", SensorStateClass.MEASUREMENT),
+        ("electrical.batteries.0.temperature.warnUpper", None),
+    ],
+)
+def test_discovery_gives_every_converted_kelvin_path_the_temperature_class(
+    path: str, state_class: SensorStateClass | None
+) -> None:
+    data: dict = {"value": 353.15, "meta": {"units": "K"}}
+    for segment in reversed(path.split(".")):
+        data = {segment: data}
+
+    (entity,) = discover_entities(data, scopes=(path.split(".")[0],)).entities
+
+    assert entity.device_class is SensorDeviceClass.TEMPERATURE
+    assert entity.unit == "°C"
+    assert entity.state_class is state_class
+    assert entity.icon is None
+
+
+@pytest.mark.parametrize(
+    ("path", "units"),
+    [
+        ("navigation.course.calcValues.distance", "m"),
+        ("propulsion.port.oilPressure", "Pa"),
+        ("tanks.gas.0.pressure", "Pa"),
+        ("electrical.batteries.0.voltage", "V"),
+    ],
+)
+def test_discovery_leaves_other_unmapped_paths_without_a_class(path: str, units: str) -> None:
+    data: dict = {"value": 1.0, "meta": {"units": units}}
+    for segment in reversed(path.split(".")):
+        data = {segment: data}
+
+    (entity,) = discover_entities(data, scopes=(path.split(".")[0],)).entities
+
+    assert entity.device_class is None
 
 
 @pytest.mark.parametrize("leaf", ["humidity", "relativeHumidity"])
