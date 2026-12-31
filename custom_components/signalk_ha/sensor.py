@@ -13,7 +13,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import DEGREE
+from homeassistant.const import DEGREE, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
@@ -39,7 +39,13 @@ from .coordinator import SignalKCoordinator, SignalKDiscoveryCoordinator
 from .device_info import build_device_info
 from .discovery import DiscoveredEntity, convert_value, display_precision_for_unit
 from .entity_utils import build_object_id, entity_id_prefix_for_entry, path_from_unique_id
-from .mapping import Conversion, is_temperature_path, lookup_mapping, state_class_for_unit
+from .mapping import (
+    Conversion,
+    device_class_for_conversion,
+    is_temperature_path,
+    lookup_mapping,
+    state_class_for_unit,
+)
 from .policy import default_policy_from_entry, path_policies_from_entry, resolve_effective_policy
 from .schema import lookup_schema
 from .statistics_migration import async_clear_arithmetic_angle_statistics
@@ -198,7 +204,16 @@ def _registry_sensor_specs(hass: HomeAssistant, entry: ConfigEntry) -> list[Disc
             unit = None
         else:
             device_class = _device_class_from_registry(registry_entry)
-            conversion = _conversion_for_path(path, schema, registry_unit)
+            if device_class == SensorDeviceClass.TEMPERATURE and is_temperature_path(path):
+                # Discovery only sets this class on values it converts from Kelvin. The
+                # stored unit cannot tell: it is the one shown to the user, maybe °F.
+                conversion = Conversion.K_TO_C
+            else:
+                conversion = _conversion_for_path(path, schema, registry_unit)
+                device_class = device_class_for_conversion(conversion) or device_class
+            if conversion == Conversion.K_TO_C:
+                # As above: earlier releases stored an icon for these.
+                icon = None
             unit = _fallback_unit_for_schema(schema, registry_unit, conversion)
             # Same rule as discovery, keyed on the same reported unit, or entities
             # restored before the first REST discovery would disagree with the ones
@@ -235,7 +250,9 @@ def _registry_sensor_specs(hass: HomeAssistant, entry: ConfigEntry) -> list[Disc
 
 
 def _device_class_from_registry(registry_entry: er.RegistryEntry) -> SensorDeviceClass | None:
-    value = registry_entry.original_device_class or registry_entry.device_class
+    # Not registry_entry.device_class: that is the user's override, which Home Assistant
+    # applies itself and which says nothing about the value Signal K sends.
+    value = registry_entry.original_device_class
     if not value:
         return None
     try:
@@ -314,6 +331,9 @@ def _conversion_from_registry_unit(unit_norm: str) -> Conversion | None:
         return Conversion.PA_TO_HPA
     if unit_norm in {"%", "percent", "percentage"}:
         return Conversion.RATIO_TO_PERCENT
+    if unit_norm == "°f":
+        # Sent in Fahrenheit by the server, so there is nothing to convert, and not an angle.
+        return None
     if unit_norm.startswith("°") or unit_norm in {"deg", "degt", "degm"}:
         return Conversion.RAD_TO_DEG
     return None
@@ -326,6 +346,8 @@ def _fallback_unit_for_schema(
         # Registries from earlier releases hold "° T", "° M" or "° C"; discovery now
         # reports plain degrees, and a restore must not bring the old suffix back.
         return DEGREE
+    if conversion == Conversion.K_TO_C:
+        return UnitOfTemperature.CELSIUS
     schema_units = schema.units if schema and isinstance(schema.units, str) else None
     if not schema_units:
         return registry_unit

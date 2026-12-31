@@ -13,6 +13,7 @@ from .const import DEFAULT_PERIOD_MS, DEFAULT_POSITION_TOLERANCE_M, SK_PATH_POSI
 from .mapping import (
     Conversion,
     apply_conversion,
+    device_class_for_conversion,
     is_temperature_path,
     lookup_mapping,
     state_class_for_unit,
@@ -290,7 +291,7 @@ def _add_entity(
     else:
         conversion = _conversion_from_meta(path, units_hint)
         unit = _unit_from_meta(path, units_hint, conversion)
-        device_class = None
+        device_class = device_class_for_conversion(conversion)
         # Derived from the unit the sensor will report, not from meta.units, so a path
         # the conversion above did not catch keeps its raw unit and stays out. The value
         # is deliberately not consulted: real paths are often null in a REST snapshot

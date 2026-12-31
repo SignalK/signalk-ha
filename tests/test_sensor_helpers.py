@@ -332,6 +332,73 @@ async def test_registry_sensor_specs_keep_the_display_precision(hass, path, unit
     assert _registry_sensor_specs(hass, entry)[0].suggested_display_precision == expected
 
 
+@pytest.mark.parametrize("path", ["propulsion.port.temperature", "tanks.fuel.0.temperature"])
+@pytest.mark.parametrize("shown_unit", ["°C", "°F", "K"])
+async def test_registry_sensor_specs_restores_a_temperature_shown_in_any_unit(
+    hass, path, shown_unit
+) -> None:
+    """Signal K sends Kelvin. Labelling that with the shown unit would report 353 °F."""
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"signalk:{entry.entry_id}:{path}",
+        config_entry=entry,
+        unit_of_measurement=shown_unit,
+        original_device_class=SensorDeviceClass.TEMPERATURE,
+    )
+
+    spec = _registry_sensor_specs(hass, entry)[0]
+
+    assert spec.unit == "°C"
+    assert spec.conversion is Conversion.K_TO_C
+    assert spec.device_class is SensorDeviceClass.TEMPERATURE
+    assert spec.state_class is SensorStateClass.MEASUREMENT
+
+
+async def test_registry_sensor_specs_upgrades_a_temperature_without_a_class(hass) -> None:
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"signalk:{entry.entry_id}:propulsion.port.temperature",
+        config_entry=entry,
+        unit_of_measurement="°C",
+        original_icon="mdi:thermometer",
+    )
+
+    spec = _registry_sensor_specs(hass, entry)[0]
+
+    assert spec.device_class is SensorDeviceClass.TEMPERATURE
+    assert spec.conversion is Conversion.K_TO_C
+    assert spec.icon is None
+
+
+async def test_registry_sensor_specs_ignores_a_device_class_set_by_the_user(hass) -> None:
+    """The override does not mean that Signal K sends Kelvin."""
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    registry_entry = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"signalk:{entry.entry_id}:vendor.heater.reading",
+        config_entry=entry,
+        unit_of_measurement="°F",
+    )
+    registry.async_update_entity(
+        registry_entry.entity_id, device_class=SensorDeviceClass.TEMPERATURE
+    )
+
+    spec = _registry_sensor_specs(hass, entry)[0]
+
+    assert spec.unit == "°F"
+    assert spec.conversion is None
+    assert spec.device_class is None
+
+
 async def test_registry_sensor_specs_applies_the_unit_fallback(hass) -> None:
     """The registry mirror derives a state class the same way discovery does."""
     entry = _make_entry()

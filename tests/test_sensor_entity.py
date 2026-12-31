@@ -31,6 +31,7 @@ from custom_components.signalk_ha.runtime import SignalKRuntimeData
 from custom_components.signalk_ha.sensor import (
     SignalKHealthSensor,
     SignalKSensor,
+    _registry_sensor_specs,
     async_setup_entry,
 )
 
@@ -565,3 +566,41 @@ async def test_us_units_apply_to_new_sensors_only(
         state = hass.states.get(sensors[path].entity_id)
         assert state.attributes["unit_of_measurement"] == unit
         assert float(state.state) == pytest.approx(value, abs=0.01)
+
+
+async def test_engine_temperature_in_fahrenheit_survives_an_offline_restart(
+    hass, enable_custom_integrations
+) -> None:
+    """The path is not in the schema, so the restore has only the registry to go by."""
+    path = "propulsion.port.temperature"
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    data = {"propulsion": {"port": {"temperature": {"value": 353.15, "meta": {"units": "K"}}}}}
+    discovered = discover_entities(data, scopes=("propulsion",)).entities
+    coordinator = SignalKCoordinator(hass, entry, Mock(), Mock(), SignalKAuthManager(None))
+    coordinator._state = ConnectionState.CONNECTED
+    coordinator.data = {path: 353.15}
+    coordinator._last_update_by_path[path] = dt_util.utcnow()
+    platform = MockEntityPlatform(hass, domain="sensor", platform_name=DOMAIN)
+    platform.config_entry = entry
+
+    async def shown_after_start(specs: list[DiscoveredEntity]) -> tuple[float, str]:
+        await platform.async_reset()
+        (spec,) = specs
+        sensor = SignalKSensor(coordinator, SimpleNamespace(data=None), entry, spec)
+        with patch.object(SignalKSensor, "_attr_entity_registry_enabled_default", True):
+            await platform.async_add_entities([sensor])
+        await hass.async_block_till_done()
+        state = hass.states.get(sensor.entity_id)
+        return round(float(state.state), 1), state.attributes["unit_of_measurement"]
+
+    assert await shown_after_start(discovered) == (80.0, "°C")
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"signalk:{entry.entry_id}:{path}")
+    registry.async_update_entity_options(entity_id, "sensor", {"unit_of_measurement": "°F"})
+
+    assert await shown_after_start(discovered) == (176.0, "°F")
+    # Twice, because the first offline start also writes back to the registry.
+    assert await shown_after_start(_registry_sensor_specs(hass, entry)) == (176.0, "°F")
+    assert await shown_after_start(_registry_sensor_specs(hass, entry)) == (176.0, "°F")
+    assert await shown_after_start(discovered) == (176.0, "°F")

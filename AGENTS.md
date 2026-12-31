@@ -221,7 +221,9 @@ Once chosen, units must remain stable forever.
 - Do not normalize.
 - Expose raw values.
 - Set units only if clearly provided.
-- Do not set `device_class` or `state_class`.
+- Do not set `device_class` or `state_class`, except where the unit alone settles it:
+  a path converted from Kelvin is a temperature, and `mapping.SETTLED_UNITS` lists the
+  units that get a `state_class`.
 
 ---
 

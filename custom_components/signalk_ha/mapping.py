@@ -139,6 +139,18 @@ def is_temperature_path(path: str) -> bool:
     return path.rsplit(".", 1)[-1].lower().endswith("dewpoint")
 
 
+def device_class_for_conversion(conversion: Conversion | None) -> SensorDeviceClass | None:
+    """Fallback device class for a path with no explicit mapping.
+
+    Only Kelvin says enough on its own: it always measures temperature. A length may be a
+    depth or a distance to a waypoint, a pressure may be the weather or engine oil, and
+    Home Assistant would pick an unsuitable unit for one of the two.
+    """
+    if conversion == Conversion.K_TO_C:
+        return SensorDeviceClass.TEMPERATURE
+    return None
+
+
 def state_class_for_unit(path: str, unit: Any) -> SensorStateClass | None:
     """Fallback state class for a path with no explicit mapping.
 

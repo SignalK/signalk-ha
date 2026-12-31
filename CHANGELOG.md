@@ -20,6 +20,8 @@
 - Keep the display precision of sensors when Home Assistant starts while the Signal K server is unreachable, and set it for sensors that have no value yet when they are discovered. Values such as 56.99999999999999 were shown until the integration was reloaded.
 - Set device classes for temperature, dew point, heat index, pressure and relative humidity below `environment.inside`, with or without a zone, and for `environment.depth.surfaceToTransducer`, so Home Assistant can convert them. As above, existing entities keep their unit.
 - Record long-term statistics for inside relative humidity.
+- Set the temperature device class for all other temperatures converted from Kelvin too, such as engines, tanks, chargers, outside dew point and wind chill, so Home Assistant can convert them. As above, existing entities keep their unit and use Home Assistant's icon.
+- Show the correct value for sensors that the server sends in `°F` when Home Assistant starts while it is unreachable. They were converted as if they were angles.
 
 ## 4.0.0
 
