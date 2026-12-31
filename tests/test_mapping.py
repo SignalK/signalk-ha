@@ -80,17 +80,17 @@ _HUMIDITY = (
         (
             "environment.depth.belowTransducer",
             "DBT",
-            (*_DISTANCE, SensorStateClass.MEASUREMENT, None, 0.5),
+            (*_DISTANCE, SensorStateClass.MEASUREMENT, None, 0.09),
         ),
         (
             "environment.depth.belowSurface",
             "DBS",
-            (*_DISTANCE, SensorStateClass.MEASUREMENT, None, 0.5),
+            (*_DISTANCE, SensorStateClass.MEASUREMENT, None, 0.09),
         ),
         (
             "environment.depth.belowKeel",
             "DBK",
-            (*_DISTANCE, SensorStateClass.MEASUREMENT, None, 0.5),
+            (*_DISTANCE, SensorStateClass.MEASUREMENT, None, 0.09),
         ),
         ("environment.depth.transducerToKeel", None, (*_DISTANCE, None, None, None)),
         ("environment.water.temperature", None, _TEMPERATURE),
