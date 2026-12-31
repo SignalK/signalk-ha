@@ -9,26 +9,37 @@ This document captures current Signal K -> Home Assistant naming and unit mappin
 
 ## Exact Path Mapping
 
-| path | display name | unit | conversion |
-|---|---|---|---|
-| `environment.depth.belowKeel` | `DBK` | `m` | `` |
-| `environment.depth.belowSurface` | `DBS` | `m` | `` |
-| `environment.depth.belowTransducer` | `DBT` | `m` | `` |
-| `environment.wind.angleApparent` | `AWA` | `°` | `rad_to_deg` |
-| `environment.wind.angleTrueGround` | `TWA Ground` | `°` | `rad_to_deg` |
-| `environment.wind.angleTrueWater` | `TWA` | `°` | `rad_to_deg` |
-| `environment.wind.directionMagnetic` | `GWD Magnetic` | `°` | `rad_to_deg` |
-| `environment.wind.directionTrue` | `GWD` | `°` | `rad_to_deg` |
-| `environment.wind.speedApparent` | `AWS` | `kn` | `ms_to_knots` |
-| `environment.wind.speedOverGround` | `GWS` | `kn` | `ms_to_knots` |
-| `environment.wind.speedTrue` | `TWS` | `kn` | `ms_to_knots` |
-| `navigation.courseOverGroundMagnetic` | `COG Magnetic` | `°` | `rad_to_deg` |
-| `navigation.courseOverGroundTrue` | `COG` | `°` | `rad_to_deg` |
-| `navigation.headingMagnetic` | `HDM` | `°` | `rad_to_deg` |
-| `navigation.headingTrue` | `HDT` | `°` | `rad_to_deg` |
-| `navigation.speedOverGround` | `SOG` | `kn` | `ms_to_knots` |
-| `navigation.speedThroughWater` | `STW` | `kn` | `ms_to_knots` |
-| `tanks.freshWater.0.currentLevel` | `` | `%` | `ratio_to_percent` |
+| path | display name | unit | device class | conversion |
+|---|---|---|---|---|
+| `environment.depth.belowKeel` | `DBK` | `m` | `distance` | `` |
+| `environment.depth.belowSurface` | `DBS` | `m` | `distance` | `` |
+| `environment.depth.belowTransducer` | `DBT` | `m` | `distance` | `` |
+| `environment.depth.transducerToKeel` | `` | `m` | `distance` | `` |
+| `environment.outside.humidity` | `` | `%` | `humidity` | `ratio_to_percent` |
+| `environment.outside.pressure` | `` | `hPa` | `atmospheric_pressure` | `pa_to_hpa` |
+| `environment.outside.relativeHumidity` | `` | `%` | `humidity` | `ratio_to_percent` |
+| `environment.outside.temperature` | `` | `°C` | `temperature` | `k_to_c` |
+| `environment.water.temperature` | `` | `°C` | `temperature` | `k_to_c` |
+| `environment.wind.angleApparent` | `AWA` | `°` | `` | `rad_to_deg` |
+| `environment.wind.angleTrueGround` | `TWA Ground` | `°` | `` | `rad_to_deg` |
+| `environment.wind.angleTrueWater` | `TWA` | `°` | `` | `rad_to_deg` |
+| `environment.wind.directionMagnetic` | `GWD Magnetic` | `°` | `` | `rad_to_deg` |
+| `environment.wind.directionTrue` | `GWD` | `°` | `` | `rad_to_deg` |
+| `environment.wind.speedApparent` | `AWS` | `kn` | `speed` | `ms_to_knots` |
+| `environment.wind.speedOverGround` | `GWS` | `kn` | `speed` | `ms_to_knots` |
+| `environment.wind.speedTrue` | `TWS` | `kn` | `speed` | `ms_to_knots` |
+| `navigation.courseOverGroundMagnetic` | `COG Magnetic` | `°` | `` | `rad_to_deg` |
+| `navigation.courseOverGroundTrue` | `COG` | `°` | `` | `rad_to_deg` |
+| `navigation.headingMagnetic` | `HDM` | `°` | `` | `rad_to_deg` |
+| `navigation.headingTrue` | `HDT` | `°` | `` | `rad_to_deg` |
+| `navigation.speedOverGround` | `SOG` | `kn` | `speed` | `ms_to_knots` |
+| `navigation.speedThroughWater` | `STW` | `kn` | `speed` | `ms_to_knots` |
+| `tanks.freshWater.0.currentLevel` | `` | `%` | `` | `ratio_to_percent` |
+
+An empty display name means the name comes from the Signal K metadata or the path. The unit
+is what the integration reports; Home Assistant converts it for sensors with a convertible
+device class, following the unit system for new entities and the entity settings afterwards.
+`environment.depth.transducerToKeel` is a fixed offset and has no state class.
 
 ## Circular Angles
 
