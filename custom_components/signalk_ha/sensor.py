@@ -169,13 +169,15 @@ def _registry_sensor_specs(hass: HomeAssistant, entry: ConfigEntry) -> list[Disc
         if not path:
             continue
         name = registry_entry.original_name or registry_entry.name or path.split(".")[-1]
+        mapping = lookup_mapping(path)
         effective = resolve_effective_policy(
             path,
             default_period_ms=default_period_ms,
             default_min_update_seconds=default_min_update_seconds,
             path_policies=path_policies,
+            base_min_update_seconds=mapping.min_update_seconds if mapping else None,
+            base_tolerance=mapping.tolerance if mapping else None,
         )
-        mapping = lookup_mapping(path)
         schema = lookup_schema(path)
         registry_unit = registry_entry.unit_of_measurement
         icon = registry_entry.original_icon or registry_entry.icon
@@ -184,6 +186,9 @@ def _registry_sensor_specs(hass: HomeAssistant, entry: ConfigEntry) -> list[Disc
             state_class = mapping.state_class
             conversion = mapping.conversion
             unit = mapping.unit
+            if device_class is not None:
+                # As in discovery: a stored icon would hide the device class icon.
+                icon = None
         elif schema and not schema.units:
             # schema knows this path and declares no units: it is text-valued, so ignore
             # any stale numeric metadata the registry may still hold from a prior mapping.
@@ -215,6 +220,9 @@ def _registry_sensor_specs(hass: HomeAssistant, entry: ConfigEntry) -> list[Disc
                 tolerance=effective.tolerance,
                 min_update_seconds=effective.min_update_seconds,
                 period_ms=effective.period_ms,
+                suggested_display_precision=(
+                    mapping.suggested_display_precision if mapping else None
+                ),
             )
         )
     return specs

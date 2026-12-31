@@ -19,8 +19,9 @@ LEVELS = (
 @pytest.mark.parametrize(("leaf", "device_class"), LEVELS)
 @pytest.mark.parametrize("battery_id", ["0", "House", "house-bank_2"])
 @pytest.mark.parametrize("meta", [{}, {"units": "ratio"}])
-def test_discovery_reports_percent(leaf, device_class, battery_id, meta) -> None:
-    data = {"electrical": {"batteries": {battery_id: {"capacity": {leaf: {"value": 0.57}}}}}}
+@pytest.mark.parametrize("value", [0.57, None])
+def test_discovery_reports_percent(leaf, device_class, battery_id, meta, value) -> None:
+    data = {"electrical": {"batteries": {battery_id: {"capacity": {leaf: {"value": value}}}}}}
     data["electrical"]["batteries"][battery_id]["capacity"][leaf]["meta"] = meta
 
     result = discover_entities(data, scopes=("electrical",))
@@ -31,6 +32,7 @@ def test_discovery_reports_percent(leaf, device_class, battery_id, meta) -> None
     assert spec.device_class is device_class
     assert spec.state_class is SensorStateClass.MEASUREMENT
     assert spec.suggested_display_precision == 1
+    assert spec.tolerance == 0.5
     assert convert_value(0.57, spec.conversion) == pytest.approx(57.0)
 
 
@@ -46,6 +48,7 @@ async def test_registry_restore_reports_percent(hass, leaf, device_class, regist
         f"signalk:{entry.entry_id}:electrical.batteries.House.capacity.{leaf}",
         config_entry=entry,
         unit_of_measurement=registry_unit,
+        original_icon="mdi:battery",
     )
 
     (spec,) = _registry_sensor_specs(hass, entry)
@@ -54,6 +57,10 @@ async def test_registry_restore_reports_percent(hass, leaf, device_class, regist
     assert spec.device_class is device_class
     assert spec.state_class is SensorStateClass.MEASUREMENT
     assert spec.conversion is Conversion.RATIO_TO_PERCENT
+    assert spec.suggested_display_precision == 1
+    assert spec.tolerance == 0.5
+    # The battery device class brings its own level-dependent icon.
+    assert spec.icon == (None if device_class else "mdi:battery")
 
 
 @pytest.mark.parametrize(

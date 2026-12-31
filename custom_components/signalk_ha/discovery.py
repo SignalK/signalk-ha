@@ -296,9 +296,12 @@ def _add_entity(
         # is deliberately not consulted: real paths are often null in a REST snapshot
         # (navigation.leewayAngle) and would be skipped forever.
         state_class = state_class_for_unit(path, unit)
-    suggested_display_precision = _suggested_display_precision(
-        path, value, device_class, conversion, unit
-    )
+    if mapping and mapping.suggested_display_precision is not None:
+        suggested_display_precision = mapping.suggested_display_precision
+    else:
+        suggested_display_precision = _suggested_display_precision(
+            path, value, device_class, conversion, unit
+        )
     tolerance = mapping.tolerance if mapping else _tolerance_from_meta(units_hint)
     min_update_seconds = mapping.min_update_seconds if mapping else None
     icon = _icon_for_path(path, device_class)
@@ -489,9 +492,6 @@ def _suggested_display_precision(
     if unit_norm in {"kn", "knot", "kts", "m/s", "km/h"}:
         return 1
     if "speed" in leaf:
-        return 1
-    # 0.57 * 100 is 56.99999999999999 in floating point.
-    if leaf in {"stateofcharge", "stateofhealth"}:
         return 1
 
     if conversion == Conversion.RAD_TO_DEG:
