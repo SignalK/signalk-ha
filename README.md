@@ -205,8 +205,6 @@ type: custom:signalk-track-card
 entity: geo_location.ona_position
 ```
 
-The card reads history through Home Assistant (`signalk_ha/history/values` and `signalk_ha/anchor` websocket commands) using the integration's connection and access token. The browser never contacts Signal K directly, so the card works remotely and with Signal K security enabled.
-
 The whole voyage is loaded once; every `refresh_minutes` the card fetches only the newest positions. The track is extended to the live position of `entity`, so it ends at the boat marker. Stays without a name show their coordinates. The control bar zooms to the whole voyage or the boat, toggles seamarks, and opens the log of legs; selecting a leg highlights and zooms to it.
 
 | Option | Description | Default |
@@ -230,11 +228,9 @@ The whole voyage is loaded once; every `refresh_minutes` the card fetches only t
 
 If no history provider is installed, the card shows a notice instead of the track. History responses are capped at 32 MB; a larger request is refused with a notice to narrow `from` or raise `resolution`.
 
-Any signed-in Home Assistant user can read history through these commands, like other read-only data, so dashboards work for non-admin crew. This includes every path the history provider records, not only paths with enabled entities, except the contact details listed under Privacy.
-
 ## Privacy
 
-- Contact details the Signal K server may hold (`communication.phoneNumber`, `satPhoneNumber`, `email`, `emailHf`, `skipperName`, `crewNames`) never become entities and are not served through the history command, because entity states are recorded and visible to every Home Assistant user. Call signs remain available.
+- Contact details the Signal K server may hold (`communication.phoneNumber`, `satPhoneNumber`, `email`...) never become entities and are not served through the history command, because entity states are recorded and visible to every Home Assistant user.
 - Diagnostics are safe to attach to an issue: server addresses, the vessel id (MMSI), the vessel name and the content of the last notification are redacted, as are the ids of other vessels.
 
 ## Troubleshooting
