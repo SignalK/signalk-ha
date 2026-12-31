@@ -65,6 +65,13 @@ _TEMPERATURE = (
     Conversion.K_TO_C,
     0.2,
 )
+_PRESSURE = (
+    UnitOfPressure.HPA,
+    SensorDeviceClass.ATMOSPHERIC_PRESSURE,
+    SensorStateClass.MEASUREMENT,
+    Conversion.PA_TO_HPA,
+    0.5,
+)
 _HUMIDITY = (
     PERCENTAGE,
     SensorDeviceClass.HUMIDITY,
@@ -92,25 +99,27 @@ _HUMIDITY = (
             "DBK",
             (*_DISTANCE, SensorStateClass.MEASUREMENT, None, 0.09),
         ),
+        ("environment.depth.surfaceToTransducer", None, (*_DISTANCE, None, None, None)),
         ("environment.depth.transducerToKeel", None, (*_DISTANCE, None, None, None)),
         ("environment.water.temperature", None, _TEMPERATURE),
         ("environment.outside.temperature", None, _TEMPERATURE),
-        (
-            "environment.outside.pressure",
-            None,
-            (
-                UnitOfPressure.HPA,
-                SensorDeviceClass.ATMOSPHERIC_PRESSURE,
-                SensorStateClass.MEASUREMENT,
-                Conversion.PA_TO_HPA,
-                0.5,
-            ),
-        ),
+        ("environment.outside.pressure", None, _PRESSURE),
         ("environment.outside.humidity", None, _HUMIDITY),
         ("environment.outside.relativeHumidity", None, _HUMIDITY),
+        ("environment.inside.temperature", None, _TEMPERATURE),
+        ("environment.inside.dewPoint", None, _TEMPERATURE),
+        ("environment.inside.pressure", None, _PRESSURE),
+        ("environment.inside.relativeHumidity", None, _HUMIDITY),
+        ("environment.inside.engineRoom.temperature", None, _TEMPERATURE),
+        ("environment.inside.engineRoom.dewPointTemperature", None, _TEMPERATURE),
+        ("environment.inside.engineRoom.heatIndexTemperature", None, _TEMPERATURE),
+        ("environment.inside.engineRoom.pressure", None, _PRESSURE),
+        ("environment.inside.engineRoom.relativeHumidity", None, _HUMIDITY),
     ],
 )
-def test_depth_and_outside_mappings(path: str, display_name: str | None, expected: tuple) -> None:
+def test_depth_and_environment_mappings(
+    path: str, display_name: str | None, expected: tuple
+) -> None:
     mapping = lookup_mapping(path)
     assert mapping is not None
     assert mapping.display_name == display_name
@@ -133,3 +142,15 @@ def test_mapped_device_classes_accept_their_unit_and_state_class() -> None:
         assert mapping.unit in DEVICE_CLASS_UNITS[device_class], path
         if mapping.state_class is not None:
             assert mapping.state_class in DEVICE_CLASS_STATE_CLASSES[device_class], path
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "environment.inside.fridge.shelf.temperature",
+        "environment.inside.airDensity",
+        "environment.inside.temperature.warnUpper",
+    ],
+)
+def test_other_inside_paths_are_not_mapped(path: str) -> None:
+    assert lookup_mapping(path) is None

@@ -575,16 +575,16 @@ def test_discovery_icon_defaults() -> None:
         "electrical": {"batteries": {"0": {"voltage": {"value": 12.4}}}},
         "tanks": {"fuel": {"0": {"currentLevel": {"value": 0.5}}}},
         "environment": {
-            "inside": {"temperature": {"value": 300.0, "meta": {"units": "K"}}},
             "outside": {"temperature": {"value": 300.0, "meta": {"units": "K"}}},
             "depth": {"belowKeel": {"value": 1.94, "meta": {"units": "m"}}},
         },
+        "propulsion": {"port": {"temperature": {"value": 350.0, "meta": {"units": "K"}}}},
     }
-    result = discover_entities(data, scopes=("electrical", "tanks", "environment"))
+    result = discover_entities(data, scopes=("electrical", "tanks", "environment", "propulsion"))
     icons = {entity.path: entity.icon for entity in result.entities}
     assert icons["electrical.batteries.0.voltage"] == "mdi:battery"
     assert icons["tanks.fuel.0.currentLevel"] == "mdi:fuel"
-    assert icons["environment.inside.temperature"] == "mdi:thermometer"
+    assert icons["propulsion.port.temperature"] == "mdi:thermometer"
     # Home Assistant picks the icon for entities with a device class.
     assert icons["environment.outside.temperature"] is None
     assert icons["environment.depth.belowKeel"] is None
