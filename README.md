@@ -76,7 +76,7 @@ Units and icons are suggested when metadata is available, and names are made hum
 
 When `navigation.position` is discovered, the integration creates one GPS `device_tracker` for the vessel. Use it on the Home Assistant map or in zone automations. The existing `geo_location` entity remains available for the Signal K track card and keeps its original update cadence.
 
-Use `last_fix_at` rather than Home Assistant's `last_updated` to check GPS freshness. It reports the UTC timestamp from the Signal K position delta, never the time Home Assistant received or wrote it. The tracker omits `last_fix_at` if the timestamp is missing, invalid, or more than 60 seconds ahead of Home Assistant's clock; the log then shows a warning. A replayed position never replaces a newer one. To investigate a missing or old fix time, compare `last_fix_by_path` with `last_update_by_path` in the integration's diagnostics.
+Use `last_fix_at` rather than Home Assistant's `last_updated` to check GPS freshness. It reports the UTC timestamp from the Signal K position delta, never the time Home Assistant received or wrote it. The tracker omits `last_fix_at` if the timestamp is missing, invalid, or more than 60 seconds ahead of Home Assistant's clock; the log shows a warning for timestamps ahead of the clock. A replayed position does not replace a newer one. If no newer fix arrives and a source with older timestamps keeps advancing for 30 seconds, for example after its clock was corrected or when it takes over from another receiver, the tracker follows that source. To investigate a missing or old fix time, compare `last_fix_by_path` with `last_update_by_path` in the integration's diagnostics.
 
 New fixes are written even when the vessel is stationary, with a five-second minimum interval by default. To change it, use the `min_update_seconds` override for `navigation.position`. Movement tolerance does not apply to the tracker, and GPS accuracy uses Home Assistant's default.
 
@@ -96,7 +96,7 @@ The churn‑reduction pipeline has multiple layers that work together:
 - Entity throttling: most entities enforce a minimum update interval plus a per‑path tolerance so tiny value changes do not trigger writes. The GPS tracker uses the interval but writes on a new fix regardless of movement.
 - Staleness: if updates stop, entities are marked unavailable after `stale_seconds`.
 
-The `last_seen` attribute is live only: it is available to dashboards, templates and automations, but it is left out of the recorder because it changes with every update and would grow the database.
+The `last_seen` attribute, and `last_fix_at` on the vessel tracker, are live only: they are available to dashboards, templates and automations, but they are left out of the recorder because they change with every update and would grow the database.
 
 The global defaults for subscription period and minimum update interval are set in Options. Individual paths can be tuned further with per‑path policy overrides (see below).
 

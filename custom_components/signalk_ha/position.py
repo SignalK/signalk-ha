@@ -24,6 +24,8 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only imports
 # Clocks aboard drift without internet time, so allow a generous difference. A bad
 # GPS clock within this limit can hold back later fixes for at most this long.
 MAX_CLOCK_SKEW = timedelta(seconds=60)
+# How long a source with older timestamps must keep advancing before it is followed.
+OLDER_SOURCE_DELAY = timedelta(seconds=30)
 
 
 @dataclass(frozen=True)
@@ -37,30 +39,71 @@ def is_future_dated(timestamp: datetime, now: datetime) -> bool:
     return timestamp - now > MAX_CLOCK_SKEW
 
 
+@dataclass
+class _OlderSource:
+    since: datetime
+    last_fix_at: datetime
+
+
 class PositionFixTracker:
     """Hold the current position and reject replays of older ones.
 
     The newest source timestamp is kept apart from the current fix, so an empty
     position or one without a timestamp does not disable replay protection.
+
+    Older timestamps are not always replays: the source clock may have been corrected,
+    or a receiver with a fast clock may have gone, leaving one with a slower clock. Such
+    a source keeps advancing, so it is followed after ``OLDER_SOURCE_DELAY`` without a
+    newer fix. Otherwise the tracker would freeze while still being available.
+
+    Sources are judged separately, because the server resends the cached position of
+    every source on connect. Together, those could look like one advancing source.
     """
 
     def __init__(self) -> None:
         self.fix: PositionFix | None = None
         self._newest_fix_at: datetime | None = None
+        self._older_sources: dict[str | None, _OlderSource] = {}
 
-    def update(self, raw: object, fix_at: datetime | None, received_at: datetime) -> None:
+    def update(
+        self,
+        raw: object,
+        fix_at: datetime | None,
+        received_at: datetime,
+        source: str | None = None,
+    ) -> None:
         coordinates = _coordinates(raw)
-        if coordinates is None:
-            self.fix = None
-            return
         if self._newest_fix_at is not None and is_future_dated(self._newest_fix_at, received_at):
             # The clock was set back. Waiting for it to catch up would freeze the tracker.
             self._newest_fix_at = None
-        if fix_at is not None:
-            if self._newest_fix_at is not None and fix_at <= self._newest_fix_at:
+        if fix_at is not None and self._newest_fix_at is not None:
+            if fix_at < self._newest_fix_at:
+                if not self._should_follow_older(source, fix_at, received_at):
+                    return
+                self._newest_fix_at = fix_at
+                self._older_sources.clear()
+            elif fix_at == self._newest_fix_at and coordinates is not None:
                 return
+        if coordinates is None:
+            self.fix = None
+            return
+        if fix_at is not None:
             self._newest_fix_at = fix_at
+        self._older_sources.clear()
         self.fix = PositionFix(*coordinates, fix_at)
+
+    def _should_follow_older(
+        self, source: str | None, fix_at: datetime, received_at: datetime
+    ) -> bool:
+        older = self._older_sources.get(source)
+        # Restart if Home Assistant's clock was set back, or the delay would grow with it.
+        if older is None or received_at < older.since:
+            self._older_sources[source] = _OlderSource(received_at, fix_at)
+            return False
+        # A replay repeats its timestamp, a live source advances.
+        advancing = fix_at > older.last_fix_at
+        older.last_fix_at = fix_at
+        return advancing and received_at - older.since >= OLDER_SOURCE_DELAY
 
 
 def _coordinates(raw: object) -> tuple[float, float] | None:
