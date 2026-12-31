@@ -2,7 +2,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.core import Context
+from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -405,6 +406,30 @@ async def test_set_path_policy_service_updates_options_and_reloads(hass) -> None
     assert policy["tolerance"] == 0.2
     # Exactly one reload: the service relies on the update listener and must not reload itself.
     reload_entry.assert_awaited_once_with(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("service", "data"),
+    [("set_path_policy", {"period_ms": 1000}), ("clear_path_policy", {})],
+)
+async def test_path_policy_services_refuse_non_admin_user(
+    hass, hass_read_only_user, service, data
+) -> None:
+    options = {CONF_PATH_POLICIES: {"environment.wind.speedTrue": {"period_ms": 2000}}}
+    entry = _make_entry(options=options)
+    entry.add_to_hass(hass)
+    _async_register_services(hass)
+
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            service,
+            {"entry_id": entry.entry_id, "path": "environment.wind.speedTrue", **data},
+            context=Context(user_id=hass_read_only_user.id),
+            blocking=True,
+        )
+
+    assert entry.options == options
 
 
 async def test_set_path_policy_service_unknown_entry_raises(hass) -> None:
