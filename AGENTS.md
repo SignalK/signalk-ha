@@ -43,6 +43,7 @@ Integration `signalk_ha` is in active use with a production-oriented structure:
   - `event.py` (notification event entities)
   - `notifications.py` (normalize notification path selection)
   - `diagnostics.py`
+  - `privacy.py` (private contact paths)
   - `history.py` (Signal K v2 History API + anchor REST helpers)
   - `websocket.py` (HA websocket commands proxying history/anchor to the frontend)
   - `frontend.py` + `www/signalk-track-card.js` (bundled track card, served as extra module)
@@ -167,6 +168,7 @@ Create entities only for:
 
 Never create entities for:
 - notifications.*
+- personal contact paths (communication phone numbers, email addresses, skipper and crew names; see privacy.py)
 - resources
 - validation
 - server/internal/debug branches
@@ -273,6 +275,7 @@ Staleness:
 
 - Missing path -> entity unavailable + `last_seen`
 - Never delete entities automatically.
+  Exception: registry entries for the private contact paths in privacy.py are removed at setup.
 - Optional manual cleanup service only.
 
 ---

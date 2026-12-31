@@ -18,6 +18,7 @@ from .mapping import (
     state_class_for_unit,
 )
 from .policy import default_policy_from_entry, path_policies_from_entry, resolve_effective_policy
+from .privacy import is_private_path
 from .schema import SCHEMA_GROUPS, lookup_schema
 
 _RESERVED_KEYS = {
@@ -182,7 +183,10 @@ def _walk(
             continue
         if not isinstance(value, dict):
             continue
-        _walk(value, f"{prefix}.{key}", entities, conflicts)
+        child = f"{prefix}.{key}"
+        if is_private_path(child):
+            continue
+        _walk(value, child, entities, conflicts)
 
 
 def _add_entity(
