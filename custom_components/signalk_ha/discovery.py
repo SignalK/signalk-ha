@@ -480,10 +480,22 @@ def _suggested_display_precision(
     conversion: Conversion | None,
     unit: str | None,
 ) -> int | None:
+    if value is None and unit:
+        # Null now, but the unit already makes Home Assistant treat the sensor as numeric.
+        return display_precision_for_unit(path, device_class, conversion, unit)
     # Text values (and booleans, which are an int subclass) never get a numeric precision.
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
+    return display_precision_for_unit(path, device_class, conversion, unit)
 
+
+def display_precision_for_unit(
+    path: str,
+    device_class: SensorDeviceClass | None,
+    conversion: Conversion | None,
+    unit: str | None,
+) -> int | None:
+    """Decimals to show for a numeric sensor, from what it reports rather than its value."""
     unit_norm = unit.lower() if isinstance(unit, str) else ""
     leaf = path.split(".")[-1].lower() if isinstance(path, str) else ""
 

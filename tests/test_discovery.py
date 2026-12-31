@@ -227,6 +227,9 @@ def test_discovery_sets_default_precision_for_speed_and_angle() -> None:
         ("tanks.fuel.0.currentLevel", 0.4, "ratio", 0),
         ("steering.rudderAngle", 0.05, "rad", 0),
         ("navigation.headingTrue", 2.3, "rad", 0),
+        # Null in the REST snapshot: the unit decides, and without one it may be text.
+        ("propulsion.port.temperature", None, "K", 1),
+        ("navigation.gnss.type", None, None, None),
         ("navigation.gnss.horizontalDilution", 0.9, None, None),
     ],
 )

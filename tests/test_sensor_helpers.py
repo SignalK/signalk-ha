@@ -302,6 +302,36 @@ async def test_registry_sensor_specs_mapped_path_ignores_the_displayed_unit(
     assert spec.device_class == device_class
 
 
+@pytest.mark.parametrize(
+    ("path", "unit", "expected"),
+    [
+        ("environment.depth.belowKeel", "m", 2),
+        ("environment.outside.humidity", "%", 0),
+        ("navigation.speedOverGround", "kn", 1),
+        ("navigation.headingTrue", "°", 0),
+        ("electrical.batteries.house.voltage", "V", 2),
+        ("electrical.batteries.house.capacity.stateOfCharge", "%", 1),
+        ("propulsion.port.temperature", "°C", 1),
+        ("navigation.rateOfTurn", "rad/s", None),
+        # Text, although the name contains "speed".
+        ("navigation.speedThroughWaterReferenceType", None, None),
+    ],
+)
+async def test_registry_sensor_specs_keep_the_display_precision(hass, path, unit, expected) -> None:
+    """Home Assistant drops the stored precision if a restored sensor suggests none."""
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"signalk:{entry.entry_id}:{path}",
+        config_entry=entry,
+        unit_of_measurement=unit,
+    )
+
+    assert _registry_sensor_specs(hass, entry)[0].suggested_display_precision == expected
+
+
 async def test_registry_sensor_specs_applies_the_unit_fallback(hass) -> None:
     """The registry mirror derives a state class the same way discovery does."""
     entry = _make_entry()

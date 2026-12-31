@@ -17,6 +17,7 @@
 - Set device classes for battery temperature and time remaining, so Home Assistant can convert them. With US units, new battery temperature entities show °F. Time remaining stays in seconds until another unit, such as hours, is chosen in the entity settings.
 - Stop using the `async_timeout` package, which the integration did not declare and recent Home Assistant versions no longer install themselves. Without it the integration could not be loaded.
 - Update depth (DBT, DBS, DBK) when it changes by 0.1 m, no longer only after more than 0.5 m. Smaller changes could stay hidden for up to 5 minutes. This records more states; set a path policy `tolerance` to change it.
+- Keep the display precision of sensors when Home Assistant starts while the Signal K server is unreachable, and set it for sensors that have no value yet when they are discovered. Values such as 56.99999999999999 were shown until the integration was reloaded.
 
 ## 4.0.0
 
