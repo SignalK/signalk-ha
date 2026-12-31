@@ -49,6 +49,8 @@ device class, following the unit system for new entities and the entity settings
 |---|---|---|---|
 | `electrical.batteries.*.capacity.stateOfCharge` | `battery` | `%` | `ratio_to_percent` |
 | `electrical.batteries.*.capacity.stateOfHealth` | `` | `%` | `ratio_to_percent` |
+| `electrical.batteries.*.capacity.timeRemaining` | `duration` | `s` | `` |
+| `electrical.batteries.*.temperature` | `temperature` | `°C` | `k_to_c` |
 
 ## Circular Angles
 

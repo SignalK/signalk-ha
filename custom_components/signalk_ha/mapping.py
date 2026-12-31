@@ -19,6 +19,7 @@ from homeassistant.const import (
     UnitOfPressure,
     UnitOfSpeed,
     UnitOfTemperature,
+    UnitOfTime,
 )
 
 # UnitOfLength.NAUTICAL_MILES was added in a later HA release; use the literal
@@ -393,12 +394,13 @@ _EXACT_MAPPING: dict[str, PathMapping] = {
     ),
 }
 
-# Paths whose instance id is free text, so they cannot be listed in _EXACT_MAPPING. Both
-# levels are defined by the schema as "1 = 100%". Keeping them here rather than in the
-# suffix conversions means discovery and the registry restore share one rule, and
-# entities created as `ratio` by earlier releases pick it up at startup. The precision is
-# part of the mapping so it also applies when the value is null at discovery; without it
-# a computed ratio such as 0.83333 shows all its decimals.
+# Paths whose instance id is free text, so they cannot be listed in _EXACT_MAPPING.
+#
+# Both charge levels are defined by the schema as "1 = 100%". Keeping them here rather
+# than in the suffix conversions means discovery and the registry restore share one rule,
+# and entities created as `ratio` by earlier releases pick it up at startup. The precision
+# is part of the mapping so it also applies when the value is null at discovery; without
+# it a computed ratio such as 0.83333 shows all its decimals.
 _PATTERN_MAPPING: tuple[tuple[re.Pattern[str], PathMapping], ...] = (
     (
         re.compile(r"electrical\.batteries\.[^.]+\.capacity\.stateOfCharge"),
@@ -425,6 +427,31 @@ _PATTERN_MAPPING: tuple[tuple[re.Pattern[str], PathMapping], ...] = (
             expected_units=("ratio",),
             tolerance=0.5,
             suggested_display_precision=1,
+        ),
+    ),
+    (
+        # A forecast that jumps with the load, so it records no statistics.
+        re.compile(r"electrical\.batteries\.[^.]+\.capacity\.timeRemaining"),
+        PathMapping(
+            display_name=None,
+            unit=UnitOfTime.SECONDS,
+            device_class=SensorDeviceClass.DURATION,
+            state_class=None,
+            conversion=None,
+            expected_units=("s",),
+            suggested_display_precision=0,
+        ),
+    ),
+    (
+        re.compile(r"electrical\.batteries\.[^.]+\.temperature"),
+        PathMapping(
+            display_name=None,
+            unit=UnitOfTemperature.CELSIUS,
+            device_class=SensorDeviceClass.TEMPERATURE,
+            state_class=SensorStateClass.MEASUREMENT,
+            conversion=Conversion.K_TO_C,
+            expected_units=("K",),
+            tolerance=0.2,
         ),
     ),
 )

@@ -5,6 +5,7 @@ from homeassistant.const import PERCENTAGE, UnitOfLength, UnitOfPressure, UnitOf
 
 from custom_components.signalk_ha.mapping import (
     _EXACT_MAPPING,
+    _PATTERN_MAPPING,
     Conversion,
     apply_conversion,
     expected_units,
@@ -124,7 +125,8 @@ def test_depth_and_outside_mappings(path: str, display_name: str | None, expecte
 
 def test_mapped_device_classes_accept_their_unit_and_state_class() -> None:
     # Home Assistant only logs a warning for an invalid combination, so catch it here.
-    for path, mapping in _EXACT_MAPPING.items():
+    patterns = ((pattern.pattern, mapping) for pattern, mapping in _PATTERN_MAPPING)
+    for path, mapping in (*_EXACT_MAPPING.items(), *patterns):
         device_class = mapping.device_class
         if device_class is None:
             continue

@@ -14,6 +14,7 @@
 - Set device classes for depth (DBT, DBS, DBK and transducer to keel), water and outside temperature, outside pressure and outside humidity, so Home Assistant can convert depth, temperature and pressure. With US units, new entities show ft, °F and inHg. Existing entities, including ones that are still disabled, keep their unit; change it in the entity settings. These sensors now use Home Assistant's icon for their device class.
 - Record long-term statistics for outside humidity.
 - Give battery state of charge the `battery` device class, and record long-term statistics for state of charge and state of health. Both are shown with one decimal.
+- Set device classes for battery temperature and time remaining, so Home Assistant can convert them. With US units, new battery temperature entities show °F. Time remaining stays in seconds until another unit, such as hours, is chosen in the entity settings.
 
 ## 4.0.0
 
